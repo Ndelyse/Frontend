@@ -132,7 +132,7 @@ function useRedirectIfAuthed() {
 
 export function Login() {
   usePageMeta('Log In — CineNova', 'Log in to your CineNova account.');
-  useBodyClass('no-sidebar auth-page auth-login-page');
+  useBodyClass('no-sidebar auth-page');
   useRedirectIfAuthed();
   const auth = useAuth(); const navigate = useNavigate();
   const returnUrl = useSearchParams().get('return') || '';
@@ -153,7 +153,6 @@ export function Login() {
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
-<<<<<<< HEAD
       <main id="main-content" className="auth-shell auth-layout">
         <AuthBackground />
         <AuthIntro signup={false} />
@@ -190,50 +189,8 @@ export function Login() {
               <SocialButtons />
               <p className="auth-switch-link">Don't have an account? <Link href="signup.html">Sign up</Link></p>
             </div>
-=======
-      <main id="main-content" className="auth-shell auth-login-shell">
-        <header className="auth-login-header">
-          <Link href="index.html" className="auth-login-wordmark" aria-label="CineNova — home">
-            <img src="/images/logo.png" alt="" width="615" height="640" />
-            <span><strong>CINE<span>NOVA</span></strong><small>STREAMING STUDIO</small></span>
-          </Link>
-          <Link href="/" className="auth-login-header-link">Discover your next favorite story <span aria-hidden="true">—</span></Link>
-        </header>
-        <section className="auth-login-card" aria-labelledby="login-heading">
-          <div className="auth-login-emblem" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none">
-              <path d="M20 32V19m0 3c-8 0-12-5-12-12 7 0 12 4 12 12Zm0-3c0-7 4-12 11-12 0 7-4 12-11 12Zm0 6c-5-1-8 1-9 5 5 1 8-1 9-5Zm0 0c5-1 8 1 9 5-5 1-8-1-9-5Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
->>>>>>> 745bff610ffeac955ea9a5234ca43f8cb5868317
           </div>
-          <h1 id="login-heading">Welcome</h1>
-          <p className="auth-login-subtitle">Log in to continue your CineNova journey</p>
-          <div role="alert" id="auth-error" className={ERR_CLS + ' auth-login-error' + (error ? '' : ' hidden')}>{error}</div>
-          <form id="login-form" noValidate className="auth-login-form" onSubmit={submit}>
-            <label className="auth-login-field">
-              <span className="sr-only">Username or email address</span>
-              <Icon name="mail" className="auth-login-field-icon" />
-              <input type="text" id="username" name="username" required autoComplete="username" placeholder="Email or username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
-            </label>
-            <label className="auth-login-field">
-              <span className="sr-only">Password</span>
-              <Icon name="lock" className="auth-login-field-icon" />
-              <input type="password" id="password" name="password" required autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <Icon name="eye" className="auth-login-eye" />
-            </label>
-            <div className="auth-login-options">
-              <label><input type="checkbox" name="remember" /> <span>Remember me</span></label>
-              <a href="#" onClick={(e) => e.preventDefault()}>Forgot password?</a>
-            </div>
-            <button type="submit" id="login-submit" className="auth-login-submit" disabled={busy}>Log In <Icon name="chevron" className="auth-login-submit-icon" /></button>
-          </form>
-          <div className="auth-login-divider"><span>OR</span></div>
-          <div className="auth-login-socials">
-            <button type="button" aria-label="Continue with Google"><Icon name="google" /> <span>Continue with Google</span></button>
-            <button type="button" aria-label="Continue with Apple"><Icon name="apple" /> <span>Continue with Apple</span></button>
-          </div>
-          <p className="auth-login-signup">Don't have an account? <Link href="signup.html">Sign Up</Link></p>
-        </section>
+        </div>
       </main>
     </>
   );
