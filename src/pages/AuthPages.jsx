@@ -85,7 +85,7 @@ function useRedirectIfAuthed() {
 
 export function Login() {
   usePageMeta('Log In — CineNova', 'Log in to your CineNova account.');
-  useBodyClass('no-sidebar auth-page');
+  useBodyClass('no-sidebar auth-page auth-login-page');
   useRedirectIfAuthed();
   const auth = useAuth(); const navigate = useNavigate();
   const returnUrl = useSearchParams().get('return') || '';
@@ -106,42 +106,48 @@ export function Login() {
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
-      <main id="main-content" className="auth-shell">
-        <div className="auth-card-outer">
-          <Brand eyebrow="Welcome" lead="mt-4 sm:mt-8 lg:mt-10">
-            <h1 className="mt-1.5 text-xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-tight">Welcome<br /><span className="text-orange-500">Back</span></h1>
-            <p className="hidden sm:block mt-3 text-sm text-gray-400 leading-relaxed max-w-xs">Login to continue watching amazing movies and series.</p>
-          </Brand>
-          <div className="auth-panel-form">
-            <div className="auth-form-card">
-              <h2 className="text-xl sm:text-2xl font-bold text-white">Login</h2>
-              <p className="hidden sm:block mt-1 text-sm text-gray-400">Welcome back! Please login to your account.</p>
-              <div role="alert" id="auth-error" className={ERR_CLS + (error ? '' : ' hidden')}>{error}</div>
-              <form id="login-form" noValidate className="mt-3 sm:mt-5 space-y-2.5 sm:space-y-3.5" onSubmit={submit}>
-                <div>
-                  <label htmlFor="username" className="block text-xs font-semibold text-gray-300 mb-1">Username</label>
-                  <div className="auth-input-wrap">
-                    <input type="text" id="username" name="username" required autoComplete="username" className="auth-input" placeholder="Enter your username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
-                    <span className="auth-input-icon"><Icon name="user" className={ICON_CLS} /></span>
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="password" className="block text-xs font-semibold text-gray-300 mb-1">Password</label>
-                  <div className="auth-input-wrap">
-                    <input type="password" id="password" name="password" required autoComplete="current-password" className="auth-input" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                    <span className="auth-input-icon"><Icon name="lock" className={ICON_CLS} /></span>
-                  </div>
-                  <div className="text-right mt-1.5"><a href="#" onClick={(e) => e.preventDefault()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 transition-colors">Forgot password?</a></div>
-                </div>
-                <label className="flex items-center gap-2.5 text-sm text-gray-300 cursor-pointer select-none"><input type="checkbox" name="remember" className="auth-check" /> Remember me</label>
-                <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Login <span><Icon name="chevron" className="w-4 h-4" /></span></button>
-              </form>
-              <div className="auth-divider my-3 sm:my-5">or continue with</div>
-              <SocialButtons />
-              <p className="text-center text-sm text-gray-400 mt-3 sm:mt-5">Don't have an account? <Link href="signup.html" className="text-orange-400 font-semibold hover:underline">Sign up</Link></p>
-            </div>
+      <main id="main-content" className="auth-shell auth-login-shell">
+        <header className="auth-login-header">
+          <Link href="index.html" className="auth-login-wordmark" aria-label="CineNova — home">
+            <img src="/images/logo.png" alt="" width="615" height="640" />
+            <span><strong>CINE<span>NOVA</span></strong><small>STREAMING STUDIO</small></span>
+          </Link>
+          <Link href="/" className="auth-login-header-link">Discover your next favorite story <span aria-hidden="true">—</span></Link>
+        </header>
+        <section className="auth-login-card" aria-labelledby="login-heading">
+          <div className="auth-login-emblem" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path d="M20 32V19m0 3c-8 0-12-5-12-12 7 0 12 4 12 12Zm0-3c0-7 4-12 11-12 0 7-4 12-11 12Zm0 6c-5-1-8 1-9 5 5 1 8-1 9-5Zm0 0c5-1 8 1 9 5-5 1-8-1-9-5Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
-        </div>
+          <h1 id="login-heading">Welcome</h1>
+          <p className="auth-login-subtitle">Log in to continue your CineNova journey</p>
+          <div role="alert" id="auth-error" className={ERR_CLS + ' auth-login-error' + (error ? '' : ' hidden')}>{error}</div>
+          <form id="login-form" noValidate className="auth-login-form" onSubmit={submit}>
+            <label className="auth-login-field">
+              <span className="sr-only">Username or email address</span>
+              <Icon name="mail" className="auth-login-field-icon" />
+              <input type="text" id="username" name="username" required autoComplete="username" placeholder="Email or username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
+            </label>
+            <label className="auth-login-field">
+              <span className="sr-only">Password</span>
+              <Icon name="lock" className="auth-login-field-icon" />
+              <input type="password" id="password" name="password" required autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Icon name="eye" className="auth-login-eye" />
+            </label>
+            <div className="auth-login-options">
+              <label><input type="checkbox" name="remember" /> <span>Remember me</span></label>
+              <a href="#" onClick={(e) => e.preventDefault()}>Forgot password?</a>
+            </div>
+            <button type="submit" id="login-submit" className="auth-login-submit" disabled={busy}>Log In <Icon name="chevron" className="auth-login-submit-icon" /></button>
+          </form>
+          <div className="auth-login-divider"><span>OR</span></div>
+          <div className="auth-login-socials">
+            <button type="button" aria-label="Continue with Google"><Icon name="google" /> <span>Continue with Google</span></button>
+            <button type="button" aria-label="Continue with Apple"><Icon name="apple" /> <span>Continue with Apple</span></button>
+          </div>
+          <p className="auth-login-signup">Don't have an account? <Link href="signup.html">Sign Up</Link></p>
+        </section>
       </main>
     </>
   );
