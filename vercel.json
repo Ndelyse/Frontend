@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://cinenova-api-inky.onrender.com*"
+      "destination": "https://cinenova-api-inky.onrender.com"
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://cinenova-api-inky.onrender.com*"
+      "destination": "https://cinenova-api-inky.onrender.com"
     },
     {
       "source": "/(.*)",
