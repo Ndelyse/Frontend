@@ -4,76 +4,123 @@ import { Link, useNavigate, useSearchParams } from '../lib/router';
 import { useAuth } from '../lib/auth';
 import { get } from '../lib/api';
 import usePageMeta, { useBodyClass } from '../lib/usePageMeta';
-import { isPosterResolutionSufficient } from '../lib/catalog';
 
 const ICON_CLS = 'w-[1.125rem] h-[1.125rem]';
 const ERR_CLS = 'mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200';
-const FEATURES = [
-  { icon: 'play', title: 'Unlimited Entertainment', desc: 'Watch anywhere, anytime.' },
-  { icon: 'star', title: 'Personalized Experience', desc: "Get recommendations you'll love." },
-  { icon: 'shield', title: 'Secure & Private', desc: 'Your data is always protected.' },
-];
-
-/** Three drifting columns of trending posters behind the brand panel. */
-function PosterMarquee() {
-  const [cols, setCols] = useState(null);
-  useEffect(() => {
-    get('/api/catalog?type=trending&media=movie&limit=18').then((res) => {
-      const posters = ((res.data && res.data.items) || []).map((i) => i.poster_url).filter(Boolean);
-      if (!posters.length) return;
-      const c = [[], [], []];
-      for (let i = 0; i < 18; i++) c[i % 3].push(posters[i % posters.length]);
-      setCols(c);
-    }).catch(() => {});
-  }, []);
-  return (
-    <div className="auth-poster-marquee hidden lg:flex" id="poster-marquee" aria-hidden="true">
-      {cols && cols.map((col, i) => (
-        <div key={i} className={'auth-poster-col ' + (i === 1 ? 'auth-poster-col--down' : 'auth-poster-col--slow')}>
-          {col.concat(col).map((src, k) => <div className="auth-poster-card" key={k}><img src={src} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} onLoad={(event) => { if (!isPosterResolutionSufficient(event.currentTarget)) event.currentTarget.style.visibility = 'hidden'; }} loading="lazy" /></div>)}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function SocialButtons() {
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {[['Google', 'google'], ['Apple', 'apple'], ['Facebook', 'facebook']].map(([n, i]) => (
-        <button key={n} type="button" className="auth-social-btn" aria-label={`Continue with ${n}`}><Icon name={i} className="w-5 h-5" /></button>
+    <div className="auth-social-buttons">
+      {['Google', 'Apple'].map((name) => (
+        <button key={name} type="button" className="auth-social-btn" aria-label={`Continue with ${name}`}>
+          <Icon name={name.toLowerCase()} className="w-4 h-4" />
+          <span>Continue with {name}</span>
+        </button>
       ))}
     </div>
   );
 }
 
-function Brand({ eyebrow, children, lead, features }) {
+function AuthBackground() {
+  const [frames, setFrames] = useState(['', '']);
+  const [activeFrame, setActiveFrame] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+
+    get('/api/catalog?type=trending&media=movie&window=week&limit=12')
+      .then((response) => {
+        const images = [...new Set((response.data?.items || [])
+          .map((item) => item.backdrop_url || item.poster_url)
+          .filter(Boolean))];
+        if (!images.length) {
+          console.warn('No movie images are available for the auth background.');
+          return;
+        }
+
+        setFrames([images[0], '']);
+        if (images.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        let currentFrame = 0;
+        let imageIndex = 1;
+        let loading = false;
+        let failedImages = 0;
+        let nextImageUrl = '';
+        const preloadNext = () => {
+          if (loading || cancelled) return;
+          loading = true;
+          const image = new window.Image();
+          image.onload = () => {
+            loading = false;
+            if (cancelled) return;
+            failedImages = 0;
+            nextImageUrl = images[imageIndex];
+          };
+          image.onerror = () => {
+            loading = false;
+            if (cancelled) return;
+            failedImages += 1;
+            imageIndex = (imageIndex + 1) % images.length;
+            if (failedImages < images.length - 1) preloadNext();
+            else console.warn('Movie images could not be loaded for the auth background.');
+          };
+          image.src = images[imageIndex];
+        };
+        const rotate = () => {
+          if (!nextImageUrl) return;
+          const nextFrame = 1 - currentFrame;
+          const nextImage = nextImageUrl;
+          nextImageUrl = '';
+          setFrames((current) => {
+            const next = [...current];
+            next[nextFrame] = nextImage;
+            return next;
+          });
+          setActiveFrame(nextFrame);
+          currentFrame = nextFrame;
+          imageIndex = (imageIndex + 1) % images.length;
+          preloadNext();
+        };
+        preloadNext();
+        timer = window.setInterval(rotate, 2000);
+      })
+      .catch((error) => {
+        if (!cancelled) console.warn('Unable to load the movie auth background; using the site image instead.', error);
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   return (
-    <div className="auth-panel-brand">
-      <PosterMarquee />
-      <div className="auth-poster-overlay"></div>
-      <div className="auth-panel-content">
-        <Link href="index.html" className="flex items-center gap-2" aria-label="CineNova — home">
-          <img src="/images/logo.png" alt="CineNova" className="h-8 w-8 object-contain flex-shrink-0" width="615" height="640" />
-          <span className="text-base font-bold text-white tracking-tight">Cine<span className="text-orange-500">Nova</span></span>
-        </Link>
-        <div className={lead}>
-          <p className="auth-eyebrow" id="auth-eyebrow"><Icon name="sparkle" className="w-3.5 h-3.5" /> {eyebrow}</p>
-          {children}
-        </div>
-        {features && (
-          <div className="hidden sm:block mt-6 lg:mt-8 space-y-3" id="auth-features">
-            {FEATURES.map((f) => (
-              <div className="auth-feature-row" key={f.title}>
-                <span className="auth-feature-icon"><Icon name={f.icon} className={ICON_CLS} /></span>
-                <div><p className="text-sm font-bold text-white">{f.title}</p><p className="text-xs text-gray-400 mt-0.5">{f.desc}</p></div>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="hidden sm:block text-[11px] text-gray-500 mt-auto pt-6" id="auth-copyright">&copy; {new Date().getFullYear()} CineNova. All rights reserved.<br />Watch more. Discover more.</p>
-      </div>
+    <div className="auth-background-slideshow" aria-hidden="true">
+      {frames.map((url, index) => url && (
+        <img key={index} src={url} alt="" className={index === activeFrame ? 'auth-background-slide is-active' : 'auth-background-slide'} />
+      ))}
     </div>
+  );
+}
+
+function AuthIntro({ signup }) {
+  return (
+    <section className="auth-intro" aria-labelledby="auth-intro-title">
+      <div className="auth-intro-brand">
+        <img src="/images/logo.png" alt="" width="615" height="640" />
+        <div>
+          <p>WELCOME TO</p>
+          <h1 id="auth-intro-title">Cine<span>Nova</span></h1>
+        </div>
+      </div>
+      <p className="auth-intro-description">
+        {signup
+          ? 'Create an account to save your favorites, build a personal watchlist, and find your next great story.'
+          : 'Log in to pick up where you left off, keep your watchlist close, and discover stories you’ll love.'}
+      </p>
+      <Link href="index.html" className="auth-home-link">Back to Home</Link>
+    </section>
   );
 }
 
@@ -106,39 +153,41 @@ export function Login() {
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
-      <main id="main-content" className="auth-shell">
-        <div className="auth-card-outer">
-          <Brand eyebrow="Welcome" lead="mt-4 sm:mt-8 lg:mt-10">
-            <h1 className="mt-1.5 text-xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-tight">Welcome<br /><span className="text-orange-500">Back</span></h1>
-            <p className="hidden sm:block mt-3 text-sm text-gray-400 leading-relaxed max-w-xs">Login to continue watching amazing movies and series.</p>
-          </Brand>
+      <main id="main-content" className="auth-shell auth-layout">
+        <AuthBackground />
+        <AuthIntro signup={false} />
+        <div className="auth-card-outer auth-login-card-outer">
           <div className="auth-panel-form">
             <div className="auth-form-card">
-              <h2 className="text-xl sm:text-2xl font-bold text-white">Login</h2>
-              <p className="hidden sm:block mt-1 text-sm text-gray-400">Welcome back! Please login to your account.</p>
+              <div className="auth-form-heading">
+                <h2>Welcome</h2>
+                <p>Log in to continue your CineNova journey</p>
+              </div>
               <div role="alert" id="auth-error" className={ERR_CLS + (error ? '' : ' hidden')}>{error}</div>
-              <form id="login-form" noValidate className="mt-3 sm:mt-5 space-y-2.5 sm:space-y-3.5" onSubmit={submit}>
+              <form id="login-form" noValidate className="auth-form-stack" onSubmit={submit}>
                 <div>
-                  <label htmlFor="username" className="block text-xs font-semibold text-gray-300 mb-1">Username</label>
+                  <label htmlFor="username" className="auth-visually-hidden-label">Username</label>
                   <div className="auth-input-wrap">
                     <input type="text" id="username" name="username" required autoComplete="username" className="auth-input" placeholder="Enter your username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
                     <span className="auth-input-icon"><Icon name="user" className={ICON_CLS} /></span>
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="password" className="block text-xs font-semibold text-gray-300 mb-1">Password</label>
+                  <label htmlFor="password" className="auth-visually-hidden-label">Password</label>
                   <div className="auth-input-wrap">
                     <input type="password" id="password" name="password" required autoComplete="current-password" className="auth-input" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
                     <span className="auth-input-icon"><Icon name="lock" className={ICON_CLS} /></span>
                   </div>
-                  <div className="text-right mt-1.5"><a href="#" onClick={(e) => e.preventDefault()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 transition-colors">Forgot password?</a></div>
                 </div>
-                <label className="flex items-center gap-2.5 text-sm text-gray-300 cursor-pointer select-none"><input type="checkbox" name="remember" className="auth-check" /> Remember me</label>
-                <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Login <span><Icon name="chevron" className="w-4 h-4" /></span></button>
+                <div className="auth-form-options">
+                  <label className="auth-checkbox-label"><input type="checkbox" name="remember" className="auth-check" /> Remember me</label>
+                  <a href="#" onClick={(e) => e.preventDefault()}>Forgot password?</a>
+                </div>
+                <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Log in <span><Icon name="chevron" className="w-4 h-4" /></span></button>
               </form>
-              <div className="auth-divider my-3 sm:my-5">or continue with</div>
+              <div className="auth-divider">or</div>
               <SocialButtons />
-              <p className="text-center text-sm text-gray-400 mt-3 sm:mt-5">Don't have an account? <Link href="signup.html" className="text-orange-400 font-semibold hover:underline">Sign up</Link></p>
+              <p className="auth-switch-link">Don't have an account? <Link href="signup.html">Sign up</Link></p>
             </div>
           </div>
         </div>
@@ -171,12 +220,10 @@ export function Signup() {
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
-      <main id="main-content" className="auth-shell">
-        <div className="auth-card-outer">
-          <Brand eyebrow="Join Us Today" lead="mt-3 sm:mt-6 lg:mt-8" features>
-            <h1 className="mt-1.5 text-xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-tight">Create your<br /><span className="text-orange-500">Account</span></h1>
-            <p className="hidden sm:block mt-3 text-sm text-gray-400 leading-relaxed max-w-xs">Sign up and explore thousands of movies and series.</p>
-          </Brand>
+      <main id="main-content" className="auth-shell auth-layout">
+        <AuthBackground />
+        <AuthIntro signup />
+        <div className="auth-card-outer auth-signup-card-outer">
           <div className="auth-panel-form">
             <div className="auth-form-card">
               {done && (
@@ -189,13 +236,15 @@ export function Signup() {
               )}
               {!done && (
                 <div id="signup-form-wrap">
-                  <h2 className="text-xl sm:text-2xl font-bold text-white">Sign up</h2>
-                  <p className="hidden sm:block mt-1 text-sm text-gray-400">Create your account to get started.</p>
+                  <div className="auth-form-heading">
+                    <h2>Create your account</h2>
+                    <p>Sign up to start watching on CineNova</p>
+                  </div>
                   <div role="alert" id="auth-error" className={ERR_CLS + (error ? '' : ' hidden')}>{error}</div>
-                  <form id="signup-form" noValidate className="mt-3 sm:mt-4 space-y-2.5 sm:space-y-3" onSubmit={submit}>
+                  <form id="signup-form" noValidate className="auth-form-stack auth-signup-stack" onSubmit={submit}>
                     {[['username', 'Username', 'text', 'username', 'Choose a username', 'user'], ['email', 'Email address', 'email', 'email', 'Enter your email', 'mail'],
                       ['password', 'Password', 'password', 'new-password', 'Create a password', 'lock'], ['confirm', 'Confirm password', 'password', 'new-password', 'Confirm your password', 'lock']].map(([key, label, type, ac, ph, icon]) => (
-                      <div key={key}>
+                      <div className="auth-signup-field" key={key}>
                         <label htmlFor={key === 'confirm' ? 'confirm_password' : key} className="block text-xs font-semibold text-gray-300 mb-1">{label}</label>
                         <div className="auth-input-wrap">
                           <input type={type} id={key === 'confirm' ? 'confirm_password' : key} name={key === 'confirm' ? 'confirm_password' : key} required autoComplete={ac} className="auth-input" placeholder={ph}
@@ -204,15 +253,15 @@ export function Signup() {
                         </div>
                       </div>
                     ))}
-                    <label className="flex items-start gap-2.5 text-xs text-gray-300 cursor-pointer select-none">
+                    <label className="auth-signup-terms flex items-start gap-2.5 text-xs text-gray-300 cursor-pointer select-none">
                       <input type="checkbox" name="agree_terms" required className="auth-check mt-0.5" checked={f.agree} onChange={set('agree')} />
                       <span>I agree to the <a href="#" onClick={(e) => e.preventDefault()} className="text-orange-400 font-semibold hover:underline">Terms of Service</a> and <a href="#" onClick={(e) => e.preventDefault()} className="text-orange-400 font-semibold hover:underline">Privacy Policy</a>.</span>
                     </label>
-                    <button type="submit" id="signup-submit" className="auth-submit-btn" disabled={busy}>Sign up <span><Icon name="chevron" className="w-4 h-4" /></span></button>
+                    <button type="submit" id="signup-submit" className="auth-submit-btn auth-signup-submit" disabled={busy}>Sign up <span><Icon name="chevron" className="w-4 h-4" /></span></button>
                   </form>
-                  <div className="auth-divider my-3 sm:my-4">or continue with</div>
+                  <div className="auth-divider">or</div>
                   <SocialButtons />
-                  <p className="text-center text-sm text-gray-400 mt-3 sm:mt-4">Already have an account? <Link href="login.html" className="text-orange-400 font-semibold hover:underline">Login</Link></p>
+                  <p className="auth-switch-link">Already have an account? <Link href="login.html">Log in</Link></p>
                 </div>
               )}
             </div>
