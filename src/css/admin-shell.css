@@ -1,0 +1,464 @@
+/* Admin navigation shell and pinned profile menu. */
+body.admin-body {
+    padding: 0 !important;
+}
+
+body.admin-body #admin-shell-root {
+    width: 100%;
+    min-height: 100vh;
+    overflow-x: clip;
+}
+
+body.admin-body #admin-shell-root .admin-sidebar {
+    width: var(--admin-sidebar-w);
+    height: 100vh;
+    height: 100dvh;
+    background: rgba(8, 8, 9, .96) !important;
+    border-right: 1px solid rgba(255, 106, 26, .18) !important;
+    box-shadow: 16px 0 50px -42px rgba(255, 106, 26, .35);
+}
+
+body.admin-body #admin-shell-root .admin-sidebar-brand {
+    min-height: 5.5rem;
+    flex-shrink: 0;
+    gap: .8rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+    text-decoration: none;
+}
+
+body.admin-body #admin-shell-root .admin-brand-logo {
+    width: 2.65rem;
+    height: 2.65rem;
+    flex: 0 0 auto;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 12px rgba(255, 106, 26, .2));
+}
+
+body.admin-body #admin-shell-root .admin-brand-copy,
+body.admin-body #admin-shell-root .admin-user-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+body.admin-body #admin-shell-root .admin-brand-copy strong {
+    color: #fff !important;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.15;
+}
+
+body.admin-body #admin-shell-root .admin-brand-copy strong span {
+    color: #ff8a38 !important;
+}
+
+body.admin-body #admin-shell-root .admin-brand-copy small {
+    margin-top: .25rem;
+    color: rgba(255, 255, 255, .48) !important;
+    font-size: .68rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+body.admin-body #admin-shell-root .admin-nav {
+    min-height: 0;
+    padding: 1.1rem .75rem;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 106, 26, .35) transparent;
+}
+
+body.admin-body #admin-shell-root .admin-nav-group-label {
+    padding: .3rem .8rem .65rem;
+    color: rgba(255, 255, 255, .4) !important;
+    font-size: .65rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+
+body.admin-body #admin-shell-root .admin-nav-link {
+    min-height: 2.85rem;
+    margin: .15rem 0;
+    padding: .7rem .8rem;
+    border: 1px solid transparent;
+    color: rgba(255, 255, 255, .68) !important;
+    font-size: .84rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+body.admin-body #admin-shell-root .admin-nav-link svg {
+    color: rgba(255, 255, 255, .58) !important;
+}
+
+body.admin-body #admin-shell-root .admin-nav-link:hover {
+    background: rgba(255, 255, 255, .055);
+    color: #fff !important;
+}
+
+body.admin-body #admin-shell-root .admin-nav-link.is-active {
+    background: linear-gradient(105deg, rgba(255, 106, 26, .2), rgba(255, 106, 26, .055)) !important;
+    border-color: rgba(255, 106, 26, .18) !important;
+    box-shadow: inset 3px 0 #ff7628, 0 8px 22px -18px rgba(255, 106, 26, .8);
+    color: #ffae76 !important;
+}
+
+body.admin-body #admin-shell-root .admin-nav-link.is-active svg {
+    color: #ff8a38 !important;
+}
+
+body.admin-body #admin-shell-root .admin-sidebar-footer {
+    position: relative;
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: .8rem;
+    border-top: 1px solid rgba(255, 255, 255, .09);
+    background: rgba(255, 255, 255, .018);
+}
+
+body.admin-body #admin-shell-root .admin-user-trigger {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: .7rem;
+    padding: .7rem;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: .9rem;
+    background: rgba(255, 255, 255, .045);
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease;
+}
+
+body.admin-body #admin-shell-root .admin-user-trigger:hover,
+body.admin-body #admin-shell-root .admin-user-trigger[aria-expanded="true"] {
+    border-color: rgba(255, 106, 26, .38);
+    background: rgba(255, 106, 26, .09);
+}
+
+body.admin-body #admin-shell-root .admin-user-avatar {
+    width: 2.35rem;
+    height: 2.35rem;
+    background: linear-gradient(135deg, #ff8a38, #e84f0a);
+    color: #fff !important;
+    font-size: .85rem;
+}
+
+body.admin-body #admin-shell-root .admin-user-copy {
+    flex: 1;
+}
+
+body.admin-body #admin-shell-root .admin-user-copy strong {
+    overflow: hidden;
+    color: #fff !important;
+    font-size: .78rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.admin-body #admin-shell-root .admin-user-copy small {
+    margin-top: .15rem;
+    color: rgba(255, 255, 255, .48) !important;
+    font-size: .68rem;
+}
+
+body.admin-body #admin-shell-root .admin-user-chevron {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+    color: rgba(255, 255, 255, .52) !important;
+    transition: transform .18s ease;
+}
+
+body.admin-body #admin-shell-root .admin-user-chevron.is-open {
+    transform: rotate(180deg);
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu {
+    position: absolute;
+    z-index: 50;
+    right: .8rem;
+    bottom: calc(100% + .55rem);
+    left: .8rem;
+    padding: .45rem;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 1rem;
+    background: rgba(18, 18, 20, .98);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, .55);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    animation: admin-menu-in .16s ease-out;
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu-item {
+    display: flex;
+    width: 100%;
+    min-height: 2.7rem;
+    align-items: center;
+    gap: .7rem;
+    padding: .65rem .75rem;
+    border: 0;
+    border-radius: .7rem;
+    background: transparent;
+    color: rgba(255, 255, 255, .78) !important;
+    font: inherit;
+    font-size: .82rem;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu-item svg {
+    color: #ff914d !important;
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu-item:hover,
+body.admin-body #admin-shell-root .admin-profile-menu-item:focus-visible {
+    outline: none;
+    background: rgba(255, 255, 255, .07);
+    color: #fff !important;
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu-item.is-danger,
+body.admin-body #admin-shell-root .admin-profile-menu-item.is-danger svg {
+    color: #ff9a9a !important;
+}
+
+body.admin-body #admin-shell-root .admin-profile-menu-item.is-danger:hover {
+    background: rgba(239, 68, 68, .1);
+}
+
+body.admin-body #admin-shell-root .admin-main {
+    width: calc(100% - var(--admin-sidebar-w));
+    max-width: none;
+    min-width: 0;
+    flex: 1 1 0%;
+    margin-left: var(--admin-sidebar-w);
+}
+
+body.admin-body #admin-shell-root .admin-topbar {
+    min-height: 4.6rem;
+    width: 100%;
+    padding: .8rem clamp(1rem, 2vw, 1.8rem);
+    background: rgba(12, 12, 14, .82) !important;
+    border-bottom-color: rgba(255, 255, 255, .09) !important;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-mark {
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid rgba(255, 106, 26, .24);
+    border-radius: .8rem;
+    background: rgba(255, 106, 26, .1);
+    color: #ff914d;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-mark svg {
+    color: #ff914d !important;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-site-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: rgba(255, 255, 255, .62) !important;
+    font-size: .78rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-site-link:hover {
+    color: #ffae76 !important;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-site-link svg {
+    color: #ff914d !important;
+}
+
+body.admin-body #admin-shell-root .admin-topbar-actions {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(.55rem, 1.2vw, 1rem);
+}
+
+body.admin-body #admin-shell-root .admin-live-clock {
+    display: flex;
+    min-width: 8rem;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: .1rem;
+    text-align: right;
+}
+
+body.admin-body #admin-shell-root .admin-live-clock strong {
+    color: rgba(255, 255, 255, .9) !important;
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+body.admin-body #admin-shell-root .admin-live-date-compact {
+    display: none;
+}
+
+body.admin-body #admin-shell-root .admin-live-clock time {
+    color: rgba(255, 255, 255, .48) !important;
+    font-size: .68rem;
+    font-variant-numeric: tabular-nums;
+}
+
+body.admin-body #admin-shell-root .admin-notification-indicator {
+    position: relative;
+    display: grid;
+    width: 2.55rem;
+    height: 2.55rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .045);
+    color: #ffb15f;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 8px 22px -18px rgba(255, 106, 26, .8);
+}
+
+body.admin-body #admin-shell-root .admin-notification-indicator svg {
+    color: #ffb15f !important;
+}
+
+body.admin-body #admin-shell-root .admin-notification-dot {
+    position: absolute;
+    top: .4rem;
+    right: .42rem;
+    width: .48rem;
+    height: .48rem;
+    border: 2px solid #111113;
+    border-radius: 50%;
+    background: #ff6a1a;
+    box-shadow: 0 0 10px rgba(255, 106, 26, .72);
+}
+
+body.admin-body #admin-shell-root .admin-content {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.8rem);
+}
+
+body.admin-body #admin-shell-root .admin-sidebar-overlay {
+    border: 0;
+    padding: 0;
+    cursor: default;
+}
+
+body.admin-body #admin-shell-root .admin-dashboard-status {
+    grid-column: 1 / -1;
+    padding: 1rem;
+    color: rgba(255, 255, 255, .56) !important;
+    font-size: .85rem;
+    text-align: center;
+}
+
+body.admin-body #admin-shell-root .admin-flash {
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+@keyframes admin-menu-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1023px) {
+    body.admin-body #admin-shell-root .admin-sidebar {
+        width: min(var(--admin-sidebar-w), calc(100vw - 3rem));
+    }
+
+    body.admin-body #admin-shell-root .admin-main {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    body.admin-body #admin-shell-root .admin-menu-btn {
+        display: flex;
+        flex: 0 0 auto;
+    }
+
+    body.admin-body #admin-shell-root .admin-sidebar-overlay.is-open {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    body.admin-body #admin-shell-root .admin-topbar {
+        gap: .55rem;
+        padding-inline: .8rem;
+    }
+
+    body.admin-body #admin-shell-root .admin-topbar-mark {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+
+    body.admin-body #admin-shell-root .admin-page-title {
+        font-size: 1rem;
+    }
+
+    body.admin-body #admin-shell-root .admin-page-subtitle {
+        max-width: 12rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body.admin-body #admin-shell-root .admin-live-clock {
+        min-width: 0;
+    }
+
+    body.admin-body #admin-shell-root .admin-live-date-full {
+        display: none;
+    }
+
+    body.admin-body #admin-shell-root .admin-live-date-compact {
+        display: block;
+    }
+
+    body.admin-body #admin-shell-root .admin-live-clock time {
+        display: none;
+    }
+
+    body.admin-body #admin-shell-root .admin-notification-indicator {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+
+    body.admin-body #admin-shell-root .admin-topbar-site-link span {
+        display: none;
+    }
+
+    body.admin-body #admin-shell-root .admin-content {
+        padding: .85rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.admin-body #admin-shell-root *,
+    body.admin-body #admin-shell-root *::before,
+    body.admin-body #admin-shell-root *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

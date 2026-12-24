@@ -3,19 +3,43 @@ import PageShell from '../components/PageShell';
 import { GridCard, PopularItem, SearchListItem } from '../components/Cards';
 import Icon from '../lib/Icon';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
-import { get } from '../lib/api';
+import { get, post } from '../lib/api';
 import usePageMeta from '../lib/usePageMeta';
+import { useAuth } from '../lib/auth';
 
 const uniq = (list) => { const seen = {}; return list.filter((u) => u && !seen[u] && (seen[u] = true)); };
 const isDirectVideo = (url) => /\/uploads\/videos\//i.test(url) || /\.(mp4|webm|m4v|mov)(?:[?#].*)?$/i.test(url);
 const NOTICE_CLS = 'watch-notice mt-4 text-sm text-gray-400 bg-white/5 border border-white/10 rounded-xl px-4 py-3';
+const PROGRESS_KEY = 'cinenova_watch_progress';
+const progressStorageKey = (userId) => `${PROGRESS_KEY}_user_${userId}`;
+function readProgress(key) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(stored) ? stored.filter((item) => item && item.id != null) : [];
+  } catch (error) {
+    console.warn('Could not read CineNova playback progress.', error);
+    return [];
+  }
+}
+const newCommentId = () => globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+  });
+const formatCommentDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value || '')
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+};
 
 /**
  * The embedded player: native <video> for uploaded files, <iframe> for third-party embeds.
  * Shows a loading overlay, and after 9s offers "Try next server". Direct-video errors
  * automatically advance to the next source in the failover chain.
  */
-function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded }) {
+function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onProgress, resumeAt }) {
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
   const onNextRef = useRef(onNext);
@@ -56,7 +80,11 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded }) {
       )}
       {direct ? (
         <video key={url} src={url} title={label || 'Full movie'} controls autoPlay playsInline preload="metadata" className="w-full h-full object-contain bg-black"
-          onLoadedMetadata={ready} onEnded={(event) => onEnded?.(event.currentTarget.duration)} onError={() => { setLoading(false); if (hasAlternative) onNext(); else onFatal(); }} />
+          onLoadedMetadata={(event) => { if (resumeAt > 0) event.currentTarget.currentTime = resumeAt; ready(); }}
+          onTimeUpdate={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration)}
+          onPause={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration, true)}
+          onEnded={(event) => onEnded?.(event.currentTarget.duration)}
+          onError={() => { setLoading(false); if (hasAlternative) onNext(); else onFatal(); }} />
       ) : (
         <iframe key={url} src={url} title={label || 'Full movie'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
           referrerPolicy="origin" allowFullScreen loading="eager" onLoad={ready} />
@@ -66,6 +94,7 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded }) {
 }
 
 export default function Watch() {
+  const auth = useAuth();
   const params = useSearchParams();
   const navigate = useNavigate();
   const id = parseInt(params.get('id') || '0', 10);
@@ -88,6 +117,8 @@ export default function Watch() {
   const scrollBody = useRef(null);
   const loadedTitleKey = useRef('');
   const pendingNextSeason = useRef(null);
+  const lastProgressSavedAt = useRef(0);
+  const [resumeAt, setResumeAt] = useState(0);
 
   usePageMeta(data ? `${data.title} — CineNova` : 'Watch — CineNova');
 
@@ -174,6 +205,83 @@ export default function Watch() {
     if (listed.length) return listed;
     return Array.from({ length: Number(data.number_of_seasons) || 0 }, (_, i) => ({ season_number: i + 1, name: `Season ${i + 1}` }));
   }, [data, mediaType]);
+
+  const activeEpisodeNumber = mediaType === 'tv'
+    ? Number((items[activeItem] && items[activeItem].episode_number) || episode)
+    : 0;
+  const currentSeasonNumber = mediaType === 'tv' ? selectedSeason : 0;
+  const currentWatchUrl = `watch.html?id=${encodeURIComponent(id)}&type=${mediaType}`
+    + (mediaType === 'tv' ? `&season=${currentSeasonNumber}&episode=${activeEpisodeNumber}` : '');
+  const currentProgressKey = auth.authenticated && auth.user ? progressStorageKey(auth.user.id) : PROGRESS_KEY;
+
+  const savePlaybackProgress = useCallback((position, duration, force = false) => {
+    if (!data || !Number.isFinite(position) || position <= 0 || !Number.isFinite(duration) || duration <= 0) return;
+    const now = Date.now();
+    if (!force && now - lastProgressSavedAt.current < 15000) return;
+    lastProgressSavedAt.current = now;
+    const record = {
+      id, media_type: mediaType, title: data.title, poster_url: data.poster_url,
+      watch_url: currentWatchUrl, season_number: currentSeasonNumber, episode_number: activeEpisodeNumber,
+      position_seconds: Math.min(position, duration), duration_seconds: duration,
+    };
+    const matches = (item) => String(item.id) === String(id)
+      && (item.media_type || 'movie') === mediaType
+      && Number(item.season_number || 0) === currentSeasonNumber
+      && Number(item.episode_number || 0) === activeEpisodeNumber;
+    const completed = duration - position < 10 || position / duration >= 0.95;
+    const existing = readProgress(currentProgressKey);
+    const next = completed
+      ? existing.filter((item) => !matches(item))
+      : [record, ...existing.filter((item) => !matches(item))].slice(0, 100);
+    try { localStorage.setItem(currentProgressKey, JSON.stringify(next)); }
+    catch (error) { console.warn('Could not save playback progress on this device.', error); }
+    if (!auth.authenticated) return;
+    const request = completed
+      ? post('/api/watch-progress', {
+        action: 'complete', media_type: mediaType, item_id: String(id),
+        season_number: currentSeasonNumber, episode_number: activeEpisodeNumber,
+      })
+      : post('/api/watch-progress', { action: 'save', progress: JSON.stringify(record) });
+    request.catch((error) => console.warn('Could not sync playback progress to the account.', error));
+  }, [
+    data, id, mediaType, currentWatchUrl, currentSeasonNumber, activeEpisodeNumber,
+    currentProgressKey, auth.authenticated,
+  ]);
+
+  useEffect(() => {
+    if (!data) return undefined;
+    let active = true;
+    const matches = (item) => String(item.id) === String(id)
+      && (item.media_type || 'movie') === mediaType
+      && Number(item.season_number || 0) === currentSeasonNumber
+      && Number(item.episode_number || 0) === activeEpisodeNumber;
+    const local = readProgress(currentProgressKey).find(matches);
+    setResumeAt(Number(local && local.position_seconds) || 0);
+    if (!auth.authenticated) return () => { active = false; };
+
+    const loadProgress = async () => {
+      try {
+        const guests = readProgress(PROGRESS_KEY);
+        if (guests.length) {
+          await post('/api/watch-progress', { action: 'sync', items: JSON.stringify(guests) });
+          localStorage.removeItem(PROGRESS_KEY);
+        }
+        const response = await get('/api/watch-progress');
+        const saved = (response.data.items || []).find(matches);
+        if (!active || !saved) return;
+        const position = Number(saved.position_seconds) || 0;
+        setResumeAt(position);
+        const all = response.data.items || [];
+        localStorage.setItem(currentProgressKey, JSON.stringify(all));
+      } catch (error) {
+        console.warn('Could not load account playback progress.', error);
+      }
+    };
+    loadProgress();
+    return () => { active = false; };
+  }, [
+    data, id, mediaType, currentSeasonNumber, activeEpisodeNumber, currentProgressKey, auth.authenticated,
+  ]);
 
   const playTrailer = () => {
     setActiveControl('trailer');
@@ -294,15 +402,65 @@ export default function Watch() {
   const [cName, setCName] = useState('');
   const [cText, setCText] = useState('');
   useEffect(() => {
-    try { const raw = localStorage.getItem(commentsKey); setComments(raw ? JSON.parse(raw) : []); } catch { setComments([]); }
-  }, [commentsKey]);
-  const postComment = (e) => {
+    if (!data) return undefined;
+    let active = true;
+    let local = [];
+    try {
+      const raw = localStorage.getItem(commentsKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        local = parsed.filter((item) => item && typeof item.text === 'string').map((item) => ({
+          client_id: item.client_id || newCommentId(),
+          name: String(item.name || 'Guest').trim().slice(0, 40) || 'Guest',
+          text: item.text.trim().slice(0, 600),
+          date: item.date || new Date().toISOString(),
+        }));
+      }
+    } catch (error) {
+      console.warn('Could not read local comments for this title.', error);
+    }
+    setComments(local);
+
+    const loadComments = async () => {
+      try {
+        for (let index = 0; index < local.length; index += 100) {
+          await post('/api/comments', {
+            action: 'sync', type: mediaType, id: String(id),
+            comments: JSON.stringify(local.slice(index, index + 100)),
+          });
+        }
+        const response = await get(`/api/comments?type=${mediaType}&id=${encodeURIComponent(id)}`);
+        const remote = response.data.comments || [];
+        if (!active) return;
+        setComments(remote);
+        localStorage.setItem(commentsKey, JSON.stringify(remote));
+      } catch (error) {
+        console.warn('Could not sync or load comments from the server.', error);
+      }
+    };
+    loadComments();
+    return () => { active = false; };
+  }, [commentsKey, data, id, mediaType]);
+  const postComment = async (e) => {
     e.preventDefault();
     const text = cText.trim(); if (!text) return;
-    const next = [{ name: (cName || 'Guest').trim() || 'Guest', text, date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) }, ...comments];
+    const comment = {
+      client_id: newCommentId(), name: (cName || 'Guest').trim().slice(0, 40) || 'Guest',
+      text: text.slice(0, 600), date: new Date().toISOString(),
+    };
+    const next = [comment, ...comments];
     setComments(next);
     try { localStorage.setItem(commentsKey, JSON.stringify(next)); } catch { /* ignore */ }
     setCText('');
+    try {
+      const response = await post('/api/comments', {
+        action: 'sync', type: mediaType, id: String(id), comments: JSON.stringify([comment]),
+      });
+      setComments(response.data.comments || next);
+      localStorage.setItem(commentsKey, JSON.stringify(response.data.comments || next));
+    } catch (error) {
+      console.warn('Could not save comment to the server; it remains on this device.', error);
+    }
   };
   const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
@@ -394,7 +552,7 @@ export default function Watch() {
                     </>
                   )}
                   {mode === 'embed' && embed && (
-                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={handlePlaybackEnded} />
+                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={(duration) => { savePlaybackProgress(duration, duration, true); handlePlaybackEnded(duration); }} onProgress={savePlaybackProgress} resumeAt={resumeAt} />
                   )}
                   {mode === 'trailer' && data && (
                     <iframe src={`https://www.youtube.com/embed/${encodeURIComponent(data.trailer_key)}?autoplay=1&rel=0&playsinline=1`} title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="eager" />
@@ -551,10 +709,10 @@ export default function Watch() {
                       {!comments.length && <p id="comment-empty" className="text-sm text-gray-500 py-4 text-center">Be the first to comment.</p>}
                       <div id="comment-list">
                         {comments.map((c, i) => (
-                          <div key={i} className="comment-item flex gap-3 py-4 border-b border-white/5 last:border-b-0">
+                          <div key={c.client_id || i} className="comment-item flex gap-3 py-4 border-b border-white/5 last:border-b-0">
                             <div className="comment-avatar h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold text-black flex-shrink-0">{initials(c.name)}</div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap"><span className="text-sm font-semibold text-white">{c.name}</span><span className="text-[11px] text-gray-500">{c.date}</span></div>
+                              <div className="flex items-center gap-2 flex-wrap"><span className="text-sm font-semibold text-white">{c.name}</span><span className="text-[11px] text-gray-500">{formatCommentDate(c.date)}</span></div>
                               <p className="text-sm text-gray-300 mt-1 leading-relaxed break-words">{c.text}</p>
                             </div>
                           </div>

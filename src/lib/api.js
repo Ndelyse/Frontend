@@ -8,8 +8,13 @@ const getInflight = new Map();
 export function csrfToken() {
   if (!csrfPromise) {
     csrfPromise = fetch('/api/auth?action=csrf', { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then((res) => res.data.csrf_token)
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.data?.csrf_token) {
+          throw new Error(result.error || 'Could not initialize secure request token.');
+        }
+        return result.data.csrf_token;
+      })
       .catch((e) => { csrfPromise = null; throw e; });
   }
   return csrfPromise;
@@ -47,22 +52,29 @@ export async function get(url) {
 
 /** POST with CSRF. `fields` may be a plain object or a FormData (for file uploads). */
 export async function post(url, fields = {}) {
-  const token = await csrfToken();
-  let body;
-  if (typeof FormData !== 'undefined' && fields instanceof FormData) {
-    fields.set('csrf_token', token);
-    body = fields;
-  } else {
-    body = new URLSearchParams({ ...fields, csrf_token: token });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await csrfToken();
+    let body;
+    if (typeof FormData !== 'undefined' && fields instanceof FormData) {
+      fields.set('csrf_token', token);
+      body = fields;
+    } else {
+      body = new URLSearchParams({ ...fields, csrf_token: token });
+    }
+    const response = await fetch(url, { method: 'POST', credentials: 'same-origin', body });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 419 && attempt === 0) {
+      resetCsrf();
+      continue;
+    }
+    if (!response.ok || !data.success) {
+      const err = new Error(data.error || 'Request failed.');
+      err.data = data; err.status = response.status;
+      throw err;
+    }
+    return data;
   }
-  const r = await fetch(url, { method: 'POST', credentials: 'same-origin', body });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.success) {
-    const err = new Error(data.error || 'Request failed.');
-    err.data = data; err.status = r.status;
-    throw err;
-  }
-  return data;
+  throw new Error('Request failed because its secure token could not be refreshed.');
 }
 
 export const trackVisit = (path) => {

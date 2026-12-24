@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Icon from '../lib/Icon';
 import { Link, useNavigate } from '../lib/router';
 import { useAuth, useRequireAuth } from '../lib/auth';
@@ -8,14 +8,9 @@ import usePageMeta from '../lib/usePageMeta';
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', href: 'admin/dashboard.html', icon: 'grid' },
   { key: 'movies', label: 'Movies & Series', href: 'admin/movies.html', icon: 'film' },
-  { key: 'categories', label: 'Categories', href: 'admin/categories.html', icon: 'tag' },
-  { key: 'countries', label: 'Countries', href: 'admin/countries.html', icon: 'globe' },
   { key: 'upload', label: 'Upload Video', href: 'admin/upload.html', icon: 'upload' },
   { key: 'users', label: 'Users', href: 'admin/users.html', icon: 'users' },
-  { key: 'analytics', label: 'Analytics', href: 'admin/analytics.html', icon: 'chart' },
   { key: 'visitors', label: 'Visitors', href: 'admin/visitors.html', icon: 'eye' },
-  { key: 'settings', label: 'Settings', href: 'admin/settings.html', icon: 'cog' },
-  { key: 'system', label: 'System', href: 'admin/system.html', icon: 'server' },
 ];
 
 const FlashCtx = createContext(() => {});
@@ -29,56 +24,131 @@ export default function AdminLayout({ active, title, subtitle, children }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [flashes, setFlashes] = useState([]);
+  const [now, setNow] = useState(() => new Date());
+  const profileRef = useRef(null);
+  const profileButtonRef = useRef(null);
 
   const flash = useCallback((type, message) => {
     const id = Math.random().toString(36).slice(2);
     setFlashes((f) => [{ id, type, message }, ...f]);
     setTimeout(() => setFlashes((f) => f.filter((x) => x.id !== id)), 5000);
   }, []);
-  useEffect(() => { setOpen(false); }, [active]);
+  useEffect(() => { setOpen(false); setProfileOpen(false); }, [active]);
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setProfileOpen(false);
+      profileButtonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [profileOpen]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (!user) return <div className="admin-shell" id="admin-shell-root"></div>;
-  const initial = user.username.charAt(0).toUpperCase();
-  const logout = async (e) => { e.preventDefault(); await auth.logout(); navigate('login.html'); };
+  const displayName = String(user.name || user.username || 'Admin').trim();
+  const initial = displayName.charAt(0).toUpperCase() || 'A';
+  const liveDate = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long', day: '2-digit', month: 'short', year: 'numeric',
+  }).format(now);
+  const liveDateCompact = new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric',
+  }).format(now);
+  const liveTime = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit', minute: '2-digit',
+  }).format(now);
+  const logout = async () => {
+    setProfileOpen(false);
+    try {
+      await auth.logout();
+      navigate('login.html');
+    } catch (error) {
+      flash('error', error.message || 'Could not log out. Please try again.');
+    }
+  };
 
   return (
     <div className="admin-shell" id="admin-shell-root">
-      <div className={'admin-sidebar-overlay' + (open ? ' is-open' : '')} id="admin-sidebar-overlay" onClick={() => setOpen(false)}></div>
+      <button type="button" className={'admin-sidebar-overlay' + (open ? ' is-open' : '')} id="admin-sidebar-overlay" aria-label="Close admin navigation" onClick={() => setOpen(false)}></button>
       <aside className={'admin-sidebar' + (open ? ' is-open' : '')} id="admin-sidebar">
         <Link href="admin/dashboard.html" className="admin-sidebar-brand">
-          <img src="/images/logo.png" alt="CineNova" className="h-7 w-7 object-contain" width="615" height="640" />
-          <span className="text-base font-bold text-white">Cine<span className="text-orange-500">Nova</span><br /><span className="text-[11px] text-gray-500 font-normal">Admin Panel</span></span>
+          <img src="/images/logo.png" alt="" className="admin-brand-logo" width="615" height="640" />
+          <span className="admin-brand-copy"><strong>Cine<span>Nova</span></strong><small>Admin Console</small></span>
         </Link>
-        <nav className="admin-nav">
+        <nav className="admin-nav" aria-label="Admin navigation">
+          <p className="admin-nav-group-label">Main Menu</p>
           {NAV.map((item) => (
-            <Link key={item.key} href={item.href} className={'admin-nav-link ' + (item.key === active ? 'is-active' : '')}>
+            <Link key={item.key} href={item.href} aria-current={item.key === active ? 'page' : undefined} className={'admin-nav-link ' + (item.key === active ? 'is-active' : '')}>
               <Icon name={item.icon} className="w-[1.15rem] h-[1.15rem]" /><span>{item.label}</span>
             </Link>
           ))}
         </nav>
-        <div className="admin-sidebar-footer">
-          <div className="admin-user-chip">
-            <div className="admin-user-avatar">{initial}</div>
-            <div className="min-w-0"><p className="text-xs font-bold text-white truncate">{user.username}</p><p className="text-[11px] text-gray-500">Administrator</p></div>
-          </div>
-          <Link href="index.html" className="admin-nav-link mt-2"><Icon name="home" className="w-[1.15rem] h-[1.15rem]" /><span>View Site</span></Link>
-          <a href="#" data-action="admin-logout" onClick={logout} className="admin-nav-link" style={{ color: '#fca5a5' }}><Icon name="logout" className="w-[1.15rem] h-[1.15rem]" /><span>Log Out</span></a>
+        <div className="admin-sidebar-footer" ref={profileRef}>
+          {profileOpen && (
+            <div className="admin-profile-menu" role="menu" aria-label="Admin account">
+              <Link href="admin/settings.html" role="menuitem" className="admin-profile-menu-item" onClick={() => setProfileOpen(false)}>
+                <Icon name="cog" className="w-4 h-4" /><span>Settings</span>
+              </Link>
+              <Link href="index.html" role="menuitem" className="admin-profile-menu-item" onClick={() => setProfileOpen(false)}>
+                <Icon name="home" className="w-4 h-4" /><span>View Site</span>
+              </Link>
+              <button type="button" role="menuitem" className="admin-profile-menu-item is-danger" onClick={logout}>
+                <Icon name="logout" className="w-4 h-4" /><span>Logout</span>
+              </button>
+            </div>
+          )}
+          <button
+            ref={profileButtonRef}
+            type="button"
+            className="admin-user-trigger"
+            aria-haspopup="menu"
+            aria-expanded={profileOpen}
+            onClick={() => setProfileOpen((value) => !value)}
+          >
+            <span className="admin-user-avatar" aria-hidden="true">{initial}</span>
+            <span className="admin-user-copy"><strong>{displayName}</strong><small>Administrator</small></span>
+            <Icon name="chevron-down" className={'admin-user-chevron' + (profileOpen ? ' is-open' : '')} />
+          </button>
         </div>
       </aside>
-      <div className="admin-main">
+      <main className="admin-main">
         <header className="admin-topbar">
           <div className="flex items-center gap-3">
-            <button type="button" className="admin-menu-btn" id="admin-menu-btn" onClick={() => setOpen((o) => !o)}><Icon name="menu" className="w-5 h-5" /></button>
+            <button type="button" className="admin-menu-btn" id="admin-menu-btn" aria-label="Toggle admin navigation" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Icon name="menu" className="w-5 h-5" /></button>
+            <span className="admin-topbar-mark" aria-hidden="true"><Icon name={NAV.find((item) => item.key === active)?.icon || 'grid'} className="w-5 h-5" /></span>
             <div><p className="admin-page-title" id="admin-page-title">{title}</p><p className="admin-page-subtitle" id="admin-page-subtitle">{subtitle || ''}</p></div>
           </div>
-          <div className="admin-user-avatar">{initial}</div>
+          <div className="admin-topbar-actions">
+            <div className="admin-live-clock" aria-label={`Current date and time: ${liveDate}, ${liveTime}`}>
+              <strong className="admin-live-date-full">{liveDate}</strong>
+              <strong className="admin-live-date-compact">{liveDateCompact}</strong>
+              <time dateTime={now.toISOString()}>{liveTime}</time>
+            </div>
+            <span className="admin-notification-indicator" role="img" aria-label="Notifications">
+              <Icon name="bell" className="w-[1.05rem] h-[1.05rem]" />
+              <span className="admin-notification-dot" aria-hidden="true" />
+            </span>
+            <Link href="index.html" className="admin-topbar-site-link"><Icon name="home" className="w-4 h-4" /><span>View Site</span></Link>
+          </div>
         </header>
         <div className="admin-content" id="admin-content">
           {flashes.map((f) => <div key={f.id} className={'admin-flash admin-flash--' + f.type}>{f.message}</div>)}
           <FlashCtx.Provider value={flash}>{children}</FlashCtx.Provider>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

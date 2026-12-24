@@ -127,7 +127,11 @@ function AuthIntro({ signup }) {
 /** Already logged in? Skip straight past the form. */
 function useRedirectIfAuthed() {
   const auth = useAuth(); const navigate = useNavigate();
-  useEffect(() => { if (!auth.loading && auth.authenticated) navigate('/', { replace: true }); }, [auth.loading, auth.authenticated, navigate]);
+  useEffect(() => {
+    if (!auth.loading && auth.authenticated) {
+      navigate(auth.user?.role === 'admin' ? 'admin/dashboard.html' : '/', { replace: true });
+    }
+  }, [auth.loading, auth.authenticated, auth.user, navigate]);
 }
 
 export function Login() {
@@ -146,7 +150,7 @@ export function Login() {
     try {
       const res = await auth.login(username.trim(), password, returnUrl);
       const d = res.data;
-      navigate(d.return_url ? d.return_url : d.user.role === 'admin' ? 'admin/dashboard.html' : 'index.html');
+      navigate(d.user.role === 'admin' ? 'admin/dashboard.html' : d.return_url || 'index.html');
     } catch (err) { setBusy(false); setError(err.message || 'Incorrect username or password.'); }
   };
 

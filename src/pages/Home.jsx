@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import PageShell from '../components/PageShell';
 import Icon from '../lib/Icon';
 import { Link } from '../lib/router';
-import { get } from '../lib/api';
+import { get, post } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import usePageMeta from '../lib/usePageMeta';
 import { isModernCatalogItem, isPosterResolutionSufficient } from '../lib/catalog';
 
@@ -20,7 +21,9 @@ const FAQS = [
   { question: 'Does CineNova include TV shows?', answer: 'Yes. Browse popular series and open any title to explore available seasons and episodes.' },
 ];
 const WATCHLIST_KEY = 'cinenova_watchlist';
+const PROGRESS_KEY = 'cinenova_watch_progress';
 const SERIES_DETAILS_CACHE = new Map();
+const userStorageKey = (key, userId) => `${key}_user_${userId}`;
 
 function getSeriesDetails(id) {
   const key = String(id);
@@ -30,14 +33,14 @@ function getSeriesDetails(id) {
   return SERIES_DETAILS_CACHE.get(key);
 }
 
-function readWatchlist() {
+function readList(key, label) {
   try {
-    const stored = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || '[]');
+    const stored = JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(stored)) return stored.filter((item) => item && item.id != null && typeof item.title === 'string');
-    console.warn('Could not read CineNova watchlist: stored data is not a list.');
+    console.warn(`Could not read CineNova ${label}: stored data is not a list.`);
     return [];
   } catch (error) {
-    console.warn('Could not read CineNova watchlist from this device.', error);
+    console.warn(`Could not read CineNova ${label} from this device.`, error);
     return [];
   }
 }
@@ -179,14 +182,64 @@ function ShowcaseDevice({ item, device }) {
 }
 
 export default function Home() {
+  const auth = useAuth();
   usePageMeta('CineNova — Stream the Future of Entertainment', 'CineNova is a premium streaming destination for movies and series — trending titles, curated picks, and a library that keeps growing.');
   const [movies, setMovies] = useState([]);
   const [series, setSeries] = useState([]);
   const [catalogState, setCatalogState] = useState({ movies: 'loading', series: 'loading', movieError: '', seriesError: '' });
   const [openFaq, setOpenFaq] = useState(-1);
-  const [savedItems, setSavedItems] = useState(readWatchlist);
+  const [savedItems, setSavedItems] = useState(() => readList(WATCHLIST_KEY, 'watchlist'));
+  const [continueItem, setContinueItem] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
+
+  useEffect(() => {
+    if (auth.loading) return undefined;
+    let active = true;
+    if (!auth.authenticated || !auth.user) {
+      setSavedItems(readList(WATCHLIST_KEY, 'watchlist'));
+      setContinueItem(readList(PROGRESS_KEY, 'watch progress')[0] || null);
+      return () => { active = false; };
+    }
+
+    const watchlistKey = userStorageKey(WATCHLIST_KEY, auth.user.id);
+    const progressKey = userStorageKey(PROGRESS_KEY, auth.user.id);
+    const syncAndLoad = async () => {
+      try {
+        const guestItems = readList(WATCHLIST_KEY, 'watchlist');
+        if (guestItems.length) {
+          await post('/api/watchlist', { action: 'sync', items: JSON.stringify(guestItems) });
+          localStorage.removeItem(WATCHLIST_KEY);
+        }
+        const response = await get('/api/watchlist');
+        const items = response.data.items || [];
+        if (!active) return;
+        setSavedItems(items);
+        localStorage.setItem(watchlistKey, JSON.stringify(items));
+      } catch (error) {
+        console.warn('Could not sync or load the account watchlist.', error);
+        if (active) setSavedItems(readList(watchlistKey, 'watchlist'));
+      }
+
+      try {
+        const guestProgress = readList(PROGRESS_KEY, 'watch progress');
+        if (guestProgress.length) {
+          await post('/api/watch-progress', { action: 'sync', items: JSON.stringify(guestProgress) });
+          localStorage.removeItem(PROGRESS_KEY);
+        }
+        const response = await get('/api/watch-progress');
+        const items = response.data.items || [];
+        if (!active) return;
+        setContinueItem(items[0] || null);
+        localStorage.setItem(progressKey, JSON.stringify(items));
+      } catch (error) {
+        console.warn('Could not sync or load account playback progress.', error);
+        if (active) setContinueItem(readList(progressKey, 'watch progress')[0] || null);
+      }
+    };
+    syncAndLoad();
+    return () => { active = false; };
+  }, [auth.loading, auth.authenticated, auth.user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,15 +280,27 @@ export default function Home() {
     toastTimer.current = window.setTimeout(() => setToast(''), 2400);
   };
   const toggleWatchlist = (item, mediaType = 'movie') => {
-    const key = String(item.id);
+    const itemId = String(item.id);
     const exists = isWatchlisted(item, mediaType);
     const next = exists
-      ? savedItems.filter((saved) => String(saved.id) !== key || (saved.media_type || 'movie') !== mediaType)
+      ? savedItems.filter((saved) => String(saved.id) !== itemId || (saved.media_type || 'movie') !== mediaType)
       : [{ id: item.id, title: item.title, poster_url: item.poster_url, watch_url: item.watch_url, media_type: mediaType }, ...savedItems];
     try {
-      localStorage.setItem(WATCHLIST_KEY, JSON.stringify(next));
+      const storageKey = auth.authenticated && auth.user ? userStorageKey(WATCHLIST_KEY, auth.user.id) : WATCHLIST_KEY;
+      localStorage.setItem(storageKey, JSON.stringify(next));
       setSavedItems(next);
       showToast(exists ? 'Removed from your watchlist' : 'Added to your watchlist');
+      if (auth.authenticated && auth.user) {
+        const request = exists
+          ? post('/api/watchlist', { action: 'remove', media_type: mediaType, item_id: itemId })
+          : post('/api/watchlist', { action: 'add', item: JSON.stringify({
+            id: item.id, title: item.title, poster_url: item.poster_url, watch_url: item.watch_url, media_type: mediaType,
+          }) });
+        request.catch((error) => {
+          console.warn('Could not sync watchlist change to the account.', error);
+          showToast('Saved on this device; account sync failed');
+        });
+      }
     } catch {
       showToast('Could not save your watchlist on this device');
     }
@@ -261,7 +326,7 @@ export default function Home() {
           <h1 className="home-welcome-wordmark"><span>Cine</span><strong>Nova</strong></h1>
           <p className="home-welcome-lead hero-description-clamp">Welcome to CineNova — enjoy trending movies and TV shows.</p>
           <p className="home-welcome-subtitle">Great stories. One premium streaming experience.</p>
-          <Link href="movies.html" className="home-welcome-continue"><Icon name="play" className="w-3.5 h-3.5" />Continue Watching</Link>
+          <Link href={continueItem?.watch_url || 'movies.html'} className="home-welcome-continue"><Icon name="play" className="w-3.5 h-3.5" />Continue Watching</Link>
           <p className="home-welcome-new">New to CineNova? <Link href="signup.html">Sign up free</Link></p>
           <a className="home-welcome-down" href="#trending" aria-label="Browse trending titles"><Icon name="chevron-down" className="w-5 h-5" /></a>
         </div>
