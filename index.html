@@ -12,9 +12,9 @@
   <meta name="author" content="Ndayambaje Elyse" />
   <meta name="creator" content="Ndayambaje Elyse" />
   <meta name="publisher" content="CineNova" />
+  <meta name="application-name" content="CineNova" />
   <link rel="canonical" href="https://cinenova.qd.je/" />
 
-  
   <!-- Geo & Location Meta Tags -->
   <meta name="geo.region" content="RW-05" />
   <meta name="geo.placename" content="Ruyenzi, Runda, Kamonyi, Rwanda" />
@@ -38,13 +38,13 @@
   <!-- Search Engine Crawlers & App Theme -->
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#050505" />
-  <link rel="icon" type="image/png" sizes="48x48" href="https://cinenova.qd.je/images/logo.png" />
-  <link rel="apple-touch-icon" href="https://cinenova.qd.je/images/logo.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/images/logo.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/images/logo.png" />
+  <link rel="apple-touch-icon" href="/images/logo.png" />
 
   <!-- Performance Preconnects -->
   <link rel="preconnect" href="https://api.themoviedb.org" />
   <link rel="preconnect" href="https://image.tmdb.org" />
-  <link rel="preconnect" href="https://cinenova.qd.je/" />
 
   <!-- Google Structured Data (JSON-LD) - Website & Founder Info -->
   <script type="application/ld+json">
@@ -53,25 +53,27 @@
     "@graph": [
       {
         "@type": "WebSite",
-        "@id": "https://qd.je",
+        "@id": "#website",
         "url": "https://cinenova.qd.je/",
         "name": "CineNova",
+        "alternateName": ["CineNova Streaming", "cinenova.qd.je"],
         "description": "Ultimate streaming platform to discover, explore, and watch trending movies and series online.",
+        "inLanguage": "en",
         "publisher": {
-          "@id": "https://qd.je"
+          "@id": "#organization"
         }
       },
       {
         "@type": "Organization",
-        "@id": "https://qd.je",
+        "@id": "#organization",
         "name": "CineNova",
         "url": "https://cinenova.qd.je/",
         "logo": {
           "@type": "ImageObject",
-          "url": "https://res.cloudinary.com/ihcguudq/image/upload/v1798118744/cinenova.png"
+          "url": "https://cinenova.qd.je/images/logo.png"
         },
         "founder": {
-          "@id": "https://qd.je"
+          "@id": "#founder"
         },
         "address": {
           "@type": "PostalAddress",
@@ -87,17 +89,17 @@
         },
         "sameAs": [
           "https://www.instagram.com/elysend1/",
-          "https://wa.me"
+          "https:https://wa.me/250792257855"
         ]
       },
       {
         "@type": "Person",
-        "@id": "https://qd.je",
+        "@id": "#founder",
         "name": "Ndayambaje Elyse",
         "image": "https://res.cloudinary.com/ihcguudq/image/upload/v1798118744/cinenova.png",
         "jobTitle": "Founder & Developer",
         "worksFor": {
-          "@id": "https://qd.je"
+          "@id": "#organization"
         },
         "address": {
           "@type": "PostalAddress",
@@ -107,7 +109,7 @@
         },
         "sameAs": [
           "https://www.instagram.com/elysend1/",
-          "https://wa.me"
+          "https://wa.me/250792257855"
         ]
       }
     ]
