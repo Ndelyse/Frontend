@@ -210,7 +210,6 @@ export default function Home() {
   const [catalogState, setCatalogState] = useState({ movies: 'loading', series: 'loading', movieError: '', seriesError: '' });
   const [openFaq, setOpenFaq] = useState(-1);
   const [savedItems, setSavedItems] = useState(() => readList(WATCHLIST_KEY, 'watchlist'));
-  const [continueItem, setContinueItem] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const catalogRequestId = useRef(0);
@@ -220,7 +219,6 @@ export default function Home() {
     let active = true;
     if (!auth.authenticated || !auth.user) {
       setSavedItems(readList(WATCHLIST_KEY, 'watchlist'));
-      setContinueItem(readList(PROGRESS_KEY, 'watch progress')[0] || null);
       return () => { active = false; };
     }
 
@@ -252,11 +250,9 @@ export default function Home() {
         const response = await get('/api/watch-progress');
         const items = response.data.items || [];
         if (!active) return;
-        setContinueItem(items[0] || null);
         localStorage.setItem(progressKey, JSON.stringify(items));
       } catch (error) {
         console.warn('Could not sync or load account playback progress.', error);
-        if (active) setContinueItem(readList(progressKey, 'watch progress')[0] || null);
       }
     };
     syncAndLoad();
@@ -366,7 +362,6 @@ export default function Home() {
           <h1 className="home-welcome-wordmark"><span>Cine</span><strong>Nova</strong></h1>
           <p className="home-welcome-lead hero-description-clamp">Welcome to CineNova — enjoy trending movies and TV shows.</p>
           <p className="home-welcome-subtitle">Great stories. One premium streaming experience.</p>
-          <Link href={continueItem?.watch_url || 'movies.html'} className="home-welcome-continue"><Icon name="play" className="w-3.5 h-3.5" />Continue Watching</Link>
           {!auth.authenticated && <p className="home-welcome-new">New to CineNova? <Link href="signup.html">Sign up free</Link></p>}
           <a className="home-welcome-down" href="#trending" aria-label="Browse trending titles"><Icon name="chevron-down" className="w-5 h-5" /></a>
         </div>

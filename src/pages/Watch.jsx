@@ -37,6 +37,14 @@ function readProgress(key) {
     return [];
   }
 }
+const formatPlayerTime = (seconds) => {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = total % 60;
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}` : `${minutes}:${String(remainder).padStart(2, '0')}`;
+};
 const newCommentId = () => globalThis.crypto?.randomUUID
   ? globalThis.crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -55,11 +63,19 @@ const formatCommentDate = (value) => {
  * Shows a loading overlay, and after 9s offers "Try next server". Direct-video errors
  * automatically advance to the next source in the failover chain.
  */
-function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onProgress, resumeAt, videoRef, onHud }) {
+function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onProgress, resumeAt, videoRef, onHud, onDownload, canDownload }) {
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const onNextRef = useRef(onNext);
   const timeoutRef = useRef(null);
+  const controlsTimeoutRef = useRef(null);
   const lastTouch = useRef(null);
   onNextRef.current = onNext;
   useEffect(() => {
@@ -70,6 +86,7 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onP
     }, 9000);
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     };
   }, [url, hasAlternative]);
   const ready = () => {
@@ -80,7 +97,56 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onP
     const video = videoRef?.current;
     if (!video) return;
     video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + seconds));
+    setCurrentTime(video.currentTime);
     onHud?.(`${seconds > 0 ? '+' : ''}${seconds}s`);
+  };
+  const revealControls = () => {
+    setControlsVisible(true);
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    if (!videoRef?.current?.paused) {
+      controlsTimeoutRef.current = setTimeout(() => setControlsVisible(false), 2800);
+    }
+  };
+  const togglePlayback = () => {
+    const video = videoRef?.current;
+    if (!video) return;
+    if (video.paused) video.play().catch((error) => console.warn('Could not resume video playback:', error));
+    else video.pause();
+    revealControls();
+  };
+  const toggleMute = () => {
+    const video = videoRef?.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setMuted(video.muted);
+    revealControls();
+  };
+  const handleProgressChange = (event) => {
+    const video = videoRef?.current;
+    if (!video) return;
+    video.currentTime = Number(event.target.value);
+    setCurrentTime(video.currentTime);
+    revealControls();
+  };
+  const cyclePlaybackRate = () => {
+    const rates = [1, 1.25, 1.5, 2, 0.75];
+    const nextRate = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+    setPlaybackRate(nextRate);
+    if (videoRef?.current) videoRef.current.playbackRate = nextRate;
+    revealControls();
+  };
+  const toggleFullscreen = (event) => {
+    const frame = event.currentTarget.closest('.player-frame');
+    if (document.fullscreenElement) document.exitFullscreen?.().catch((error) => console.warn('Could not exit fullscreen:', error));
+    else frame?.requestFullscreen?.().catch((error) => console.warn('Could not enter fullscreen:', error));
+    revealControls();
+  };
+  const togglePictureInPicture = () => {
+    const video = videoRef?.current;
+    if (!video) return;
+    if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch((error) => console.warn('Could not exit picture-in-picture:', error));
+    else video.requestPictureInPicture?.().catch((error) => console.warn('Could not enter picture-in-picture:', error));
+    revealControls();
   };
   const handleDoubleClick = (event) => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -118,13 +184,47 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onP
         </div>
       )}
       {direct ? (
-        <video ref={videoRef} key={url} src={url} title={label || 'Full movie'} controls autoPlay playsInline preload="metadata" className="w-full h-full object-contain bg-black"
-          onLoadedMetadata={(event) => { if (resumeAt > 0) event.currentTarget.currentTime = resumeAt; ready(); }}
-          onTimeUpdate={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration)}
-          onPause={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration, true)}
+        <div className="cn-player" onMouseMove={revealControls} onMouseLeave={() => { if (!videoRef?.current?.paused) setControlsVisible(false); }} onTouchStart={revealControls}>
+          <video ref={videoRef} key={url} src={url} title={label || 'Full movie'} autoPlay playsInline preload="metadata" className="w-full h-full object-contain bg-black"
+          onLoadedMetadata={(event) => { const video = event.currentTarget; if (resumeAt > 0) video.currentTime = resumeAt; setDuration(video.duration); setCurrentTime(video.currentTime); ready(); }}
+          onDurationChange={(event) => setDuration(event.currentTarget.duration)}
+          onTimeUpdate={(event) => { setCurrentTime(event.currentTarget.currentTime); onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration); }}
+          onPlay={() => { setPlaying(true); revealControls(); }}
+          onPause={(event) => { setPlaying(false); setControlsVisible(true); if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current); onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration, true); }}
           onEnded={(event) => onEnded?.(event.currentTarget.duration)}
           onDoubleClick={handleDoubleClick} onTouchEnd={handleTouchEnd}
           onError={() => { setLoading(false); if (hasAlternative) onNext(); else onFatal(); }} />
+          <div className={'cn-player-controls' + (controlsVisible || !playing ? ' is-visible' : '')} role="group" aria-label="Video controls" onClick={(event) => event.stopPropagation()}>
+            <input className="cn-player-progress" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(currentTime, duration || currentTime)} onChange={handleProgressChange}
+              aria-label="Seek video" style={{ '--progress': `${duration ? (currentTime / duration) * 100 : 0}%` }} />
+            <div className="cn-player-controls__main">
+              <button type="button" className="cn-player-button" onClick={togglePlayback} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}>
+                <Icon name={playing ? 'pause' : 'play'} className="w-4 h-4" />
+              </button>
+              <button type="button" className="cn-player-button cn-player-volume" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+                {muted ? <span className="cn-player-volume-off">×</span> : <Icon name="speaker" className="w-4 h-4" />}
+              </button>
+              <button type="button" className="cn-player-button cn-player-seek" onClick={() => seekBy(-10)} aria-label="Rewind 10 seconds" title="Rewind 10 seconds">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 12a11 11 0 1 1-1 8M8 5v7H1" /><text x="16" y="19">10</text></svg>
+              </button>
+              <span className="cn-player-time" aria-live="off">{formatPlayerTime(currentTime)} <span>/</span> {formatPlayerTime(duration)}</span>
+              <button type="button" className="cn-player-button cn-player-seek" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M24 12a11 11 0 1 0 1 8M24 5v7h7" /><text x="16" y="19">10</text></svg>
+              </button>
+              <button type="button" className="cn-player-button cn-player-more" aria-expanded={moreOpen} aria-controls="cn-player-extra" onClick={() => setMoreOpen((open) => !open)} aria-label="More video controls" title="More controls">
+                <Icon name="dots" className="w-5 h-5" />
+              </button>
+            </div>
+            <div id="cn-player-extra" className={'cn-player-controls__extra' + (moreOpen ? ' is-open' : '')}>
+              <button type="button" className="cn-player-button cn-player-speed" onClick={cyclePlaybackRate} aria-label={`Playback speed ${playbackRate} times`} title={`Playback speed ${playbackRate}x`}>
+                <Icon name="cog" className="w-4 h-4" /><span>{playbackRate}x</span>
+              </button>
+              {onDownload && <button type="button" className="cn-player-button" onClick={onDownload} disabled={!canDownload} aria-label="Download video" title={canDownload ? 'Download video' : 'Download unavailable'}><Icon name="download" className="w-4 h-4" /></button>}
+              {document.pictureInPictureEnabled && <button type="button" className="cn-player-button" onClick={togglePictureInPicture} aria-label="Picture in picture" title="Picture in picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM12 12h6v4h-6z" /></svg></button>}
+              <button type="button" className="cn-player-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></svg></button>
+            </div>
+          </div>
+        </div>
       ) : (
         <iframe key={url} src={url} title={label || 'Full movie'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
           referrerPolicy="origin" allowFullScreen loading="eager" onLoad={ready} />
@@ -736,7 +836,7 @@ export default function Watch() {
                     </>
                   )}
                   {mode === 'embed' && embed && (
-                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={(duration) => { savePlaybackProgress(duration, duration, true); handlePlaybackEnded(duration); }} onProgress={savePlaybackProgress} resumeAt={resumeAt} videoRef={videoRef} onHud={showHud} />
+                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={(duration) => { savePlaybackProgress(duration, duration, true); handlePlaybackEnded(duration); }} onProgress={savePlaybackProgress} resumeAt={resumeAt} videoRef={videoRef} onHud={showHud} onDownload={download} canDownload={!!downloadUrl} />
                   )}
                   {mode === 'embed' && hud && <div className="watch-player-hud" aria-live="polite">{hud}</div>}
                   {mode === 'trailer' && data && (

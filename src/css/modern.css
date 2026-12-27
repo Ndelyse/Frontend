@@ -159,6 +159,46 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     isolation: isolate;
 }
 .player-frame iframe, .player-frame video { position: relative; z-index: 1; width: 100%; height: 100%; border: 0; touch-action: manipulation; }
+.cn-player { position: absolute; inset: 0; z-index: 2; min-width: 0; min-height: 0; }
+.cn-player-controls {
+    position: absolute; z-index: 5; right: 14px; bottom: 14px; left: 14px; display: flex; align-items: center; gap: 12px;
+    padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px;
+    background: rgba(8, 9, 11, .78); color: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    opacity: 0; pointer-events: none; transform: translateY(5px); transition: opacity .22s ease, transform .22s ease;
+}
+.cn-player-controls.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.cn-player-controls__main, .cn-player-controls__extra { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.cn-player-controls__main { order: 1; }
+.cn-player-controls__extra { order: 3; }
+.cn-player-frame .cn-player-button, .cn-player .cn-player-button {
+    display: inline-flex; flex: 0 0 44px; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+    padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #f7a45e; cursor: pointer;
+    transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.cn-player .cn-player-button:hover, .cn-player .cn-player-button:focus-visible { color: #fff; border-color: rgba(255, 142, 56, .55); background: rgba(255, 112, 24, .2); filter: drop-shadow(0 0 8px rgba(255, 112, 24, .72)); transform: scale(1.07); outline: none; }
+.cn-player .cn-player-button:active { transform: scale(.96); }
+.cn-player .cn-player-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body #main-content .cn-player .cn-player-button, body #main-content .cn-player .cn-player-button svg { color: #f7a45e !important; }
+body #main-content .cn-player .cn-player-button:hover, body #main-content .cn-player .cn-player-button:focus-visible,
+body #main-content .cn-player .cn-player-button:hover svg, body #main-content .cn-player .cn-player-button:focus-visible svg { color: #fff !important; }
+.cn-player .cn-player-button .w-4 { width: 17px; height: 17px; }
+.cn-player .cn-player-seek svg { width: 29px; height: 29px; }
+.cn-player .cn-player-seek text { fill: currentColor; stroke: none; font-size: 8px; font-weight: 800; text-anchor: middle; }
+.cn-player-volume-off { font-size: 1.6rem; line-height: 1; }
+.cn-player-time { flex: 0 0 auto; color: #fff; font: 600 .72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+.cn-player-time span { padding: 0 .22rem; color: rgba(255, 255, 255, .55); }
+.cn-player-progress {
+    order: 2; flex: 1 1 90px; min-width: 54px; height: 18px; margin: 0; appearance: none; background: transparent; cursor: pointer; touch-action: manipulation;
+}
+.cn-player-progress::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, #ff7b24 0 var(--progress), rgba(255, 255, 255, .34) var(--progress) 100%); }
+.cn-player-progress::-moz-range-track { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .34); }
+.cn-player-progress::-moz-range-progress { height: 4px; border-radius: 99px; background: #ff7b24; }
+.cn-player-progress::-webkit-slider-thumb { width: 11px; height: 11px; margin-top: -3.5px; appearance: none; border: 0; border-radius: 50%; background: #ff8c38; box-shadow: 0 0 10px rgba(255, 112, 24, .65); }
+.cn-player-progress::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #ff8c38; box-shadow: 0 0 10px rgba(255, 112, 24, .65); }
+.cn-player .cn-player-more { display: none; }
+.cn-player .cn-player-speed { gap: 3px; flex-basis: auto; width: auto; padding: 0 10px; border-radius: 999px; font: 650 .68rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cn-player .cn-player-speed span { min-width: 2.2em; text-align: left; }
 .watch-player-hud {
     position: absolute;
     top: 50%;
@@ -179,6 +219,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     backdrop-filter: blur(10px);
     animation: cnModalFade .15s ease both;
 }
+body #main-content .watch-player-hud { border-color: rgba(255, 137, 50, .72) !important; background: rgba(29, 15, 7, .82); color: #ff9a4a !important; box-shadow: 0 0 34px rgba(255, 111, 21, .3) !important; font-size: 1rem; text-shadow: 0 0 14px rgba(255, 123, 36, .35); }
 .playback-end-backdrop {
     position: absolute;
     inset: 0;
@@ -3669,6 +3710,22 @@ body.watch-cinematic .watch-page #watch-search-input {
     }
 }
 
+@media (max-width: 640px) {
+    .cn-player-controls { right: 8px; bottom: 8px; left: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 5px 8px 7px; border-radius: 18px; }
+    .cn-player-progress { grid-row: 1; order: 0; width: 100%; min-width: 0; }
+    .cn-player-controls__main { grid-row: 2; order: 1; justify-content: space-between; gap: 1px; }
+    .cn-player-controls__extra { position: absolute; right: 5px; bottom: calc(100% + 8px); display: none; align-items: center; gap: 3px; padding: 5px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 16px; background: rgba(8, 9, 11, .86); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .cn-player-controls__extra.is-open { display: flex; }
+    .cn-player .cn-player-more { display: inline-flex; }
+    .cn-player-time { font-size: .64rem; }
+}
+@media (max-width: 380px) {
+    .cn-player .cn-player-volume { display: none; }
+    .cn-player-time { font-size: .6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cn-player .cn-player-button, .cn-player-controls { transition: none; }
+}
 @media (max-width: 640px) {
     body.watch-cinematic .site-cinematic-bg__image {
         background-position: center;
