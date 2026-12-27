@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GoogleLogin } from '@react-oauth/google';
+import { useEffect, useState } from 'react';
+import { useGoogleLogin } from '@react-oauth/google';
 import Icon from '../lib/Icon';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
 import { useAuth } from '../lib/auth';
@@ -10,52 +10,54 @@ import { GOOGLE_OAUTH_CONFIGURED } from '../lib/googleOAuth';
 const ICON_CLS = 'w-[1.125rem] h-[1.125rem]';
 const ERR_CLS = 'mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200';
 
-function SocialButtons({ onGoogleCredential, onGoogleError, signup = false, disabled = false }) {
-  const googleButtonRef = useRef(null);
-  const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
+function GoogleMark() {
+  return (
+    <svg className="auth-google-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#34A853" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56z" />
+      <path fill="#FBBC05" d="M10.53 28.59C10.02 27.09 9.73 25.49 9.73 24s.29-3.09.8-4.59l-7.98-6.19C.92 16.34 0 20.06 0 24s.92 7.66 2.55 10.78l7.98-6.19z" />
+      <path fill="#EA4335" d="M24 48c6.48 0 11.93-2.13 15.91-5.89l-7.62-5.91c-2.11 1.41-4.81 2.24-8.29 2.24-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+function GoogleAuthButton({ label, onGoogleAccessToken, onGoogleError, disabled }) {
+  const startGoogleLogin = useGoogleLogin({
+    prompt: 'select_account',
+    onSuccess: (response) => response.access_token ? onGoogleAccessToken(response.access_token) : onGoogleError(),
+    onError: onGoogleError,
+    onNonOAuthError: onGoogleError,
+  });
+
+  return (
+    <button
+      type="button"
+      className="auth-social-btn"
+      disabled={disabled}
+      aria-label={label}
+      onClick={() => startGoogleLogin()}
+    >
+      <GoogleMark />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function SocialButtons({ onGoogleAccessToken, onGoogleError, signup = false, disabled = false }) {
   const googleLabel = signup ? 'Sign up with Google' : 'Continue with Google';
-
-  useLayoutEffect(() => {
-    const container = googleButtonRef.current;
-    if (!container || !GOOGLE_OAUTH_CONFIGURED) return undefined;
-
-    const updateWidth = () => {
-      const width = container.clientWidth;
-      setGoogleButtonWidth((current) => current === width ? current : width);
-    };
-    updateWidth();
-
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateWidth);
-      return () => window.removeEventListener('resize', updateWidth);
-    }
-
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <div className="auth-social-buttons">
       {GOOGLE_OAUTH_CONFIGURED ? (
-        <div ref={googleButtonRef} className={`auth-google-login${disabled ? ' is-disabled' : ''}`} aria-disabled={disabled}>
-          {googleButtonWidth > 0 && (
-            <GoogleLogin
-              onSuccess={(response) => response.credential ? onGoogleCredential(response.credential) : onGoogleError()}
-              onError={onGoogleError}
-              text={signup ? 'signup_with' : 'continue_with'}
-              theme="filled_black"
-              shape="pill"
-              size="large"
-              logo_alignment="left"
-              width={googleButtonWidth}
-              containerProps={{ className: 'auth-google-login__button' }}
-            />
-          )}
-        </div>
+        <GoogleAuthButton
+          label={googleLabel}
+          onGoogleAccessToken={onGoogleAccessToken}
+          onGoogleError={onGoogleError}
+          disabled={disabled}
+        />
       ) : (
         <button type="button" className="auth-social-btn" disabled aria-label={googleLabel} title="Set VITE_GOOGLE_CLIENT_ID to a valid Google OAuth client ID.">
-          <Icon name="google" className="w-4 h-4" />
+          <GoogleMark />
           <span>{googleLabel}</span>
         </button>
       )}
@@ -111,10 +113,10 @@ export function Login() {
       navigate('index.html');
     } catch (err) { setBusy(false); setError(err.message || 'Incorrect username or password.'); }
   };
-  const continueWithGoogle = async (credential) => {
+  const continueWithGoogle = async (accessToken) => {
     setError(''); setBusy(true);
     try {
-      const res = await auth.loginWithGoogle(credential, returnUrl);
+      const res = await auth.loginWithGoogle(accessToken, returnUrl);
       navigate('index.html');
     } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
   };
@@ -156,7 +158,7 @@ export function Login() {
                 <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Log in</button>
               </form>
               <div className="auth-divider">or</div>
-              <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} disabled={busy} />
+              <SocialButtons onGoogleAccessToken={continueWithGoogle} onGoogleError={googleError} disabled={busy} />
               <p className="auth-switch-link">Don't have an account? <Link href="signup.html">Sign up</Link></p>
             </div>
           </div>
@@ -186,10 +188,10 @@ export function Signup() {
     try { setDone(true); await auth.signup(f.username.trim(), f.email.trim(), f.password, f.confirm); }
     catch (err) { setDone(false); setBusy(false); setError(err.message || 'Something went wrong. Please try again.'); }
   };
-  const continueWithGoogle = async (credential) => {
+  const continueWithGoogle = async (accessToken) => {
     setError(''); setBusy(true);
     try {
-      const res = await auth.loginWithGoogle(credential, '', f.agree);
+      const res = await auth.loginWithGoogle(accessToken, '', f.agree);
       navigate('index.html');
     } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
   };
@@ -238,7 +240,7 @@ export function Signup() {
                     <button type="submit" id="signup-submit" className="auth-submit-btn auth-signup-submit" disabled={busy}>Sign up</button>
                   </form>
                   <div className="auth-divider">or</div>
-                  <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} signup disabled={busy} />
+                  <SocialButtons onGoogleAccessToken={continueWithGoogle} onGoogleError={googleError} signup disabled={busy} />
                   <p className="auth-switch-link">Already have an account? <Link href="login.html">Log in</Link></p>
                 </div>
               )}

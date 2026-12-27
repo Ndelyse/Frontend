@@ -46,8 +46,8 @@ export function AuthProvider({ children }) {
       const res = await post('/api/auth', { action: 'signup', username, email, password, confirm_password: confirm });
       await refresh(); return res;
     },
-    async loginWithGoogle(credential, returnUrl = '', acceptTerms = false) {
-      const res = await post('/api/auth/google', { credential, return_url: returnUrl, accept_terms: acceptTerms });
+    async loginWithGoogle(accessToken, returnUrl = '', acceptTerms = false) {
+      const res = await post('/api/auth/google', { access_token: accessToken, return_url: returnUrl, accept_terms: acceptTerms });
       await refresh();
       announceSignIn(res.data.user);
       return res;
