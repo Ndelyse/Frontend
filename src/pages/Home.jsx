@@ -24,6 +24,7 @@ const FAQS = [
 ];
 const WATCHLIST_KEY = 'cinenova_watchlist';
 const PROGRESS_KEY = 'cinenova_watch_progress';
+const ITEM_PROGRESS_PREFIX = 'cinenova_progress_';
 const SERIES_DETAILS_CACHE = new Map();
 const userStorageKey = (key, userId) => `${key}_user_${userId}`;
 
@@ -60,6 +61,50 @@ function readList(key, label) {
     console.warn(`Could not read CineNova ${label} from this device.`, error);
     return [];
   }
+}
+
+function readContinueItem(progressKey = PROGRESS_KEY) {
+  const records = [];
+  const addRecord = (record) => {
+    if (!record || record.id == null || typeof record.title !== 'string') return;
+    const duration = Number(record.duration_seconds) || 0;
+    const position = Number(record.position_seconds) || 0;
+    if (duration <= 0 || position <= 0 || duration - position < 10 || position / duration >= 0.95) return;
+    records.push(record);
+  };
+
+  try {
+    [progressKey, PROGRESS_KEY].filter((key, index, keys) => keys.indexOf(key) === index).forEach((key) => {
+      const stored = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(stored)) stored.forEach(addRecord);
+    });
+
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith(ITEM_PROGRESS_PREFIX)) continue;
+      try {
+        addRecord(JSON.parse(localStorage.getItem(key) || 'null'));
+      } catch (error) {
+        console.warn(`Could not read saved playback progress from ${key}.`, error);
+      }
+    }
+  } catch (error) {
+    console.warn('Could not read CineNova playback progress from this device.', error);
+  }
+
+  const latestByTitle = new Map();
+  records.forEach((record) => {
+    const mediaType = record.media_type || 'movie';
+    const episodeKey = `${mediaType}:${record.id}:${record.season_number || 0}:${record.episode_number || 0}`;
+    const timestamp = new Date(record.updatedAt || record.updated_at || 0).getTime() || 0;
+    const current = latestByTitle.get(episodeKey);
+    const currentTimestamp = new Date(current?.updatedAt || current?.updated_at || 0).getTime() || 0;
+    if (!current || timestamp >= currentTimestamp) latestByTitle.set(episodeKey, record);
+  });
+
+  return [...latestByTitle.values()].sort((a, b) =>
+    (new Date(b.updatedAt || b.updated_at || 0).getTime() || 0)
+    - (new Date(a.updatedAt || a.updated_at || 0).getTime() || 0))[0] || null;
 }
 
 /** Accessible poster rail with manual controls and visibility-aware movement. */
@@ -210,6 +255,7 @@ export default function Home() {
   const [catalogState, setCatalogState] = useState({ movies: 'loading', series: 'loading', movieError: '', seriesError: '' });
   const [openFaq, setOpenFaq] = useState(-1);
   const [savedItems, setSavedItems] = useState(() => readList(WATCHLIST_KEY, 'watchlist'));
+  const [continueItem, setContinueItem] = useState(() => readContinueItem());
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const catalogRequestId = useRef(0);
@@ -219,6 +265,7 @@ export default function Home() {
     let active = true;
     if (!auth.authenticated || !auth.user) {
       setSavedItems(readList(WATCHLIST_KEY, 'watchlist'));
+      setContinueItem(readContinueItem());
       return () => { active = false; };
     }
 
@@ -251,8 +298,10 @@ export default function Home() {
         const items = response.data.items || [];
         if (!active) return;
         localStorage.setItem(progressKey, JSON.stringify(items));
+        setContinueItem(readContinueItem(progressKey));
       } catch (error) {
         console.warn('Could not sync or load account playback progress.', error);
+        if (active) setContinueItem(readContinueItem(progressKey));
       }
     };
     syncAndLoad();
@@ -363,6 +412,16 @@ export default function Home() {
           <p className="home-welcome-lead hero-description-clamp">Welcome to CineNova — enjoy trending movies and TV shows.</p>
           <p className="home-welcome-subtitle">Great stories. One premium streaming experience.</p>
           {!auth.authenticated && <p className="home-welcome-new">New to CineNova? <Link href="signup.html">Sign up free</Link></p>}
+          {continueItem && (
+            <Link
+              href={continueItem.watch_url || `watch.html?id=${encodeURIComponent(continueItem.id)}&type=${encodeURIComponent(continueItem.media_type || 'movie')}${continueItem.season_number ? `&season=${encodeURIComponent(continueItem.season_number)}` : ''}${continueItem.episode_number ? `&ep=${encodeURIComponent(continueItem.episode_number)}` : ''}`}
+              className="home-welcome-continue"
+              aria-label={`Continue to watch ${continueItem.title}`}
+            >
+              <Icon name="play" className="w-4 h-4" />
+              <span>Continue to Watch</span>
+            </Link>
+          )}
           <a className="home-welcome-down" href="#trending" aria-label="Browse trending titles"><Icon name="chevron-down" className="w-5 h-5" /></a>
         </div>
       </section>
