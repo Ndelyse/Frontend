@@ -53,22 +53,6 @@ export default function Dashboard() {
         ))}
         {loading && !d && <p className="admin-dashboard-status" role="status">Loading dashboard…</p>}
       </div>
-      <div className="admin-panel">
-        <div className="admin-panel-head"><span className="admin-panel-title">Recently Added</span></div>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead><tr><th>Title</th><th>Type</th></tr></thead>
-            <tbody id="recent-body">
-              {d
-                ? ((d.recent_titles || []).length
-                  ? d.recent_titles.map((t) => (
-                  <tr key={t.slug}><td className="admin-cell-title">{t.title}</td><td><span className={'admin-badge admin-badge--' + t.media_type}>{t.media_type === 'tv' ? 'Series' : 'Movie'}</span></td></tr>))
-                  : <tr><td colSpan={2} className="admin-table-empty">No titles yet — add one from Movies & Series.</td></tr>)
-                : <tr><td colSpan={2} className="admin-table-empty">{loading ? 'Loading recent titles…' : 'Dashboard data is unavailable.'}</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </AdminLayout>
   );
 }

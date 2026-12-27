@@ -4,7 +4,7 @@ import CinematicBackground from '../components/CinematicBackground';
 import AccountMenu from '../components/AccountMenu';
 import Icon from '../lib/Icon';
 import { Link } from '../lib/router';
-import { get, post } from '../lib/api';
+import { get, post, subscribeToCatalogUpdates } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import usePageMeta from '../lib/usePageMeta';
 import { isModernCatalogItem, isPosterResolutionSufficient } from '../lib/catalog';
@@ -26,6 +26,21 @@ const WATCHLIST_KEY = 'cinenova_watchlist';
 const PROGRESS_KEY = 'cinenova_watch_progress';
 const SERIES_DETAILS_CACHE = new Map();
 const userStorageKey = (key, userId) => `${key}_user_${userId}`;
+
+function mergeLocalTitles(localItems, trendingItems) {
+  const newestFirst = [...localItems].sort((a, b) => (
+    (Date.parse(b.uploaded_at || b.created_at || '') || 0)
+    - (Date.parse(a.uploaded_at || a.created_at || '') || 0)
+  ));
+  const seen = new Set();
+  return [...newestFirst, ...trendingItems].filter((item) => {
+    if (!isModernCatalogItem(item)) return false;
+    const key = `${item.media_type}:${item.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 function getSeriesDetails(id) {
   const key = String(id);
@@ -188,6 +203,8 @@ export default function Home() {
   usePageMeta('CineNova — Stream the Future of Entertainment', 'CineNova is a premium streaming destination for movies and series — trending titles, curated picks, and a library that keeps growing.');
   const [movies, setMovies] = useState([]);
   const [series, setSeries] = useState([]);
+  const [localMovies, setLocalMovies] = useState([]);
+  const [localSeries, setLocalSeries] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
   const [upcomingState, setUpcomingState] = useState('loading');
   const [catalogState, setCatalogState] = useState({ movies: 'loading', series: 'loading', movieError: '', seriesError: '' });
@@ -196,6 +213,7 @@ export default function Home() {
   const [continueItem, setContinueItem] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
+  const catalogRequestId = useRef(0);
 
   useEffect(() => {
     if (auth.loading) return undefined;
@@ -246,37 +264,58 @@ export default function Home() {
   }, [auth.loading, auth.authenticated, auth.user]);
 
   useEffect(() => {
-    let cancelled = false;
-    get('/api/catalog?type=hero').then((res) => {
-      if (cancelled) return;
-      const slides = ((res.data && res.data.slides) || []).filter((item) => isModernCatalogItem(item) && (item.backdrop_url || item.poster_url));
-      setMovies(slides);
-      setCatalogState((state) => ({ ...state, movies: 'ready' }));
-    }).catch((error) => {
-      if (!cancelled) setCatalogState((state) => ({ ...state, movies: 'error', movieError: error.message || 'Movie titles could not be loaded.' }));
-    });
-    get('/api/catalog?type=trending&media=tv&window=week&limit=12').then((r) => {
-      if (cancelled) return;
-      setSeries(((r.data && r.data.items) || []).filter(isModernCatalogItem));
-      setCatalogState((state) => ({ ...state, series: 'ready' }));
-    }).catch((error) => {
-      if (!cancelled) setCatalogState((state) => ({ ...state, series: 'error', seriesError: error.message || 'TV shows could not be loaded.' }));
-    });
-    get('/api/catalog?type=upcoming&limit=12').then((response) => {
-      if (cancelled) return;
-      setUpcoming(((response.data && response.data.items) || []).filter(isModernCatalogItem));
-      setUpcomingState('ready');
-    }).catch((error) => {
-      if (cancelled) return;
-      console.error('Upcoming movies failed to load:', error);
-      setUpcomingState('error');
-    });
-    return () => { cancelled = true; };
+    let active = true;
+    const loadCatalog = () => {
+      const requestId = ++catalogRequestId.current;
+      const isCurrentRequest = () => active && requestId === catalogRequestId.current;
+      get('/api/catalog?type=hero').then((res) => {
+        if (!isCurrentRequest()) return;
+        const slides = ((res.data && res.data.slides) || []).filter((item) => isModernCatalogItem(item) && (item.backdrop_url || item.poster_url));
+        setMovies(slides);
+        setCatalogState((state) => ({ ...state, movies: 'ready' }));
+      }).catch((error) => {
+        if (isCurrentRequest()) setCatalogState((state) => ({ ...state, movies: 'error', movieError: error.message || 'Movie titles could not be loaded.' }));
+      });
+      get('/api/catalog?type=trending&media=tv&window=week&limit=12').then((r) => {
+        if (!isCurrentRequest()) return;
+        setSeries(((r.data && r.data.items) || []).filter(isModernCatalogItem));
+        setCatalogState((state) => ({ ...state, series: 'ready' }));
+      }).catch((error) => {
+        if (isCurrentRequest()) setCatalogState((state) => ({ ...state, series: 'error', seriesError: error.message || 'TV shows could not be loaded.' }));
+      });
+      get('/api/catalog?type=curated&media=movie').then((response) => {
+        if (isCurrentRequest()) setLocalMovies(response.data?.items || []);
+      }).catch((error) => {
+        if (isCurrentRequest()) console.error('Local movie catalog failed to load:', error);
+      });
+      get('/api/catalog?type=curated&media=tv').then((response) => {
+        if (isCurrentRequest()) setLocalSeries(response.data?.items || []);
+      }).catch((error) => {
+        if (isCurrentRequest()) console.error('Local series catalog failed to load:', error);
+      });
+      get('/api/catalog?type=upcoming&limit=12').then((response) => {
+        if (!isCurrentRequest()) return;
+        setUpcoming(((response.data && response.data.items) || []).filter(isModernCatalogItem));
+        setUpcomingState('ready');
+      }).catch((error) => {
+        if (!isCurrentRequest()) return;
+        console.error('Upcoming movies failed to load:', error);
+        setUpcomingState('error');
+      });
+    };
+    loadCatalog();
+    const unsubscribe = subscribeToCatalogUpdates(loadCatalog);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
-  const showcaseItems = [series[0], movies[2] || movies[0], series[2] || series[1], movies[5] || movies[1], ...series, ...movies]
+  const homeMovies = mergeLocalTitles(localMovies, movies);
+  const homeSeries = mergeLocalTitles(localSeries, series);
+  const showcaseItems = [homeSeries[0], homeMovies[2] || homeMovies[0], homeSeries[2] || homeSeries[1], homeMovies[5] || homeMovies[1], ...homeSeries, ...homeMovies]
     .filter(Boolean)
     .filter((item, index, items) => items.findIndex((candidate) => `${candidate.media_type}:${candidate.id}` === `${item.media_type}:${item.id}`) === index)
     .slice(0, 4);
@@ -343,12 +382,12 @@ export default function Home() {
             </div>
             <Link href="movies.html" className="home-browse-link">Explore all movies <Icon name="chevron" className="w-4 h-4" /></Link>
           </div>
-          {catalogState.movies === 'loading'
+          {catalogState.movies === 'loading' && !homeMovies.length
             ? <p className="home-catalog-message" role="status">Finding the week&apos;s most popular movies…</p>
-            : catalogState.movies === 'error'
-              ? <p className="home-catalog-message" role="alert">{catalogState.movieError}</p>
-              : movies.length
-                ? <Carousel id="track-trending-movies" speed={0.45} items={movies} savedIds={savedItems.filter((item) => (item.media_type || 'movie') === 'movie').map((item) => `movie:${item.id}`)} onToggleSave={toggleWatchlist} mediaType="movie" />
+            : homeMovies.length
+              ? <Carousel id="track-trending-movies" speed={0.45} items={homeMovies} savedIds={savedItems.filter((item) => (item.media_type || 'movie') === 'movie').map((item) => `movie:${item.id}`)} onToggleSave={toggleWatchlist} mediaType="movie" />
+              : catalogState.movies === 'error'
+                ? <p className="home-catalog-message" role="alert">{catalogState.movieError}</p>
                 : <p className="home-catalog-message" role="status">No trending movies are available right now.</p>}
         </div>
       </section>

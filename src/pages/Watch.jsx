@@ -253,7 +253,7 @@ export default function Watch() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [embed?.chain?.[embed.index], embed, mode, showHud]);
 
-  // Load the title and season episodes; start with the trailer when one is available.
+  // Load the title and season episodes; start with the first movie part when available.
   useEffect(() => {
     if (!id) return undefined;
     let cancelled = false;
@@ -282,10 +282,17 @@ export default function Watch() {
       }
       if (isNewTitle) {
         const requestedEpisode = requestedEpisodeIndex >= 0 ? d.episode_items[requestedEpisodeIndex] : null;
+        const firstMoviePartIndex = d.episode_items?.findIndex((item) => item.kind === 'movie_part' && item.url) ?? -1;
         if (mediaType === 'tv' && explicitEpisode && requestedEpisode?.watch_url) {
           setActiveControl(null);
           playEmbed(requestedEpisode.watch_url, `Episode ${requestedEpisode.episode_number}: ${requestedEpisode.name}`, requestedEpisode.fallback_watch_url || '');
           setCaption({ title: `Episode ${requestedEpisode.episode_number}: ${requestedEpisode.name}`, overview: requestedEpisode.overview || '' });
+        } else if (mediaType === 'movie' && firstMoviePartIndex >= 0) {
+          const firstMoviePart = d.episode_items[firstMoviePartIndex];
+          setActiveItem(firstMoviePartIndex);
+          setActiveControl('full');
+          setNotice('');
+          playEmbed(firstMoviePart.url, firstMoviePart.label || 'Part A', firstMoviePart.fallback_url || '');
         } else if (d.trailer_key) {
           setMode('trailer');
           setActiveControl('trailer');
@@ -740,6 +747,24 @@ export default function Watch() {
                   <p id="player-caption-overview" className="text-xs text-gray-400 mt-0.5 leading-relaxed">{caption.overview}</p>
                 </div>
 
+                {movieParts.length > 1 && (
+                  <div className="movie-part-selector" role="group" aria-label="Select movie part">
+                    <span className="movie-part-selector__label">Parts:</span>
+                    <div className="movie-part-selector__scroll">
+                      {movieParts.map((part, index) => {
+                        const label = index < 26 ? `Part ${String.fromCharCode(65 + index)}` : `Part ${index + 1}`;
+                        return (
+                          <button key={`${part.label}-${part.url}`} type="button" aria-pressed={activeItem === index}
+                            onClick={() => clickMoviePart(part, index)}
+                            className={'movie-part-button' + (activeItem === index ? ' is-active' : '')}>
+                            <Icon name="play" className="w-3 h-3" /> {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="watch-control-row mt-4 pt-4 border-t border-white/5" role="group" aria-label="Playback controls">
                   {hasAlt && (
                     <div id="player-servers" className="watch-control-servers" role="group" aria-label="Choose a player server">
@@ -764,28 +789,24 @@ export default function Watch() {
               </div>
 
               <div className={'rounded-2xl bg-black/30 border border-white/5 p-5' + (seasons.length ? ' watch-episodes-card--series' : ' watch-episodes-card--movie')}>
-                {(seasons.length > 0 || movieParts.length > 1) && (
-                  <div id={seasons.length ? 'season-selector' : 'movie-part-selector'} className="mb-5">
-                    <h2 className="text-xs font-bold uppercase tracking-wide text-white/80 mb-3">{seasons.length ? 'Seasons' : 'Movie Parts'}</h2>
+                {seasons.length > 0 && (
+                  <div id="season-selector" className="mb-5">
+                    <h2 className="text-xs font-bold uppercase tracking-wide text-white/80 mb-3">Seasons</h2>
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a season">
-                      {seasons.length ? seasons.map((item) => (
+                      {seasons.map((item) => (
                         <button key={item.season_number} type="button" aria-pressed={selectedSeason === item.season_number}
                           onClick={() => { setSelectedSeason(item.season_number); setActiveItem(0); }}
                           className={'season-button' + (selectedSeason === item.season_number ? ' is-active' : '')}>
                           S{item.season_number}
-                        </button>
-                      )) : movieParts.map((part, index) => (
-                        <button key={`${part.label}-${part.url}`} type="button" aria-pressed={activeItem === index}
-                          onClick={() => clickMoviePart(part, index)}
-                          className={'season-button' + (activeItem === index ? ' is-active' : '')}>
-                          {part.label}
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h2 id="switcher-heading" className="text-xs font-bold uppercase tracking-wide text-white/80">{data && data.switcher_heading}</h2>
+                  <h2 id="switcher-heading" className="text-xs font-bold uppercase tracking-wide text-white/80">
+                    {data && (mediaType === 'movie' && movieParts.length > 1 ? 'Movie Parts' : data.switcher_heading)}
+                  </h2>
                   {mediaType === 'tv' && (
                     <label className="flex items-center gap-2 text-[11px] text-gray-400">
                       <input type="checkbox" checked={autoPlayNext} onChange={(event) => {
@@ -804,6 +825,11 @@ export default function Watch() {
                       <div className="episode-thumb !w-11 !h-16 rounded-md"><img src={data.poster_url} alt="" loading="lazy" /></div>
                       <div><p className="text-xs font-semibold text-white">Feature Presentation</p><p className="text-[11px] text-gray-500">Standalone film · Full length</p></div>
                     </div>
+                  )}
+                  {data && first && first.kind === 'movie_part' && (
+                    <p className="rounded-xl border border-white/5 bg-white/[.03] px-3 py-4 text-xs text-gray-400">
+                      Choose a part using the buttons beneath the player.
+                    </p>
                   )}
                   {data && first && first.kind === 'embed' && items.map((it, i) => (
                   <button type="button" key={it.url + i} aria-pressed={i === activeItem} onClick={() => clickEmbedItem(it, i)} className={'episode-item w-full ' + (i === activeItem ? 'is-active' : '')}>
@@ -824,6 +850,18 @@ export default function Watch() {
                     </Link>
                   ))}
                 </div>
+                {data && (
+                  <div className="watch-version-switch">
+                    <p className="watch-version-switch__label">Available version</p>
+                    <button type="button" className="watch-version-switch__button"
+                      disabled={!data.counterpart_watch_url}
+                      onClick={() => data.counterpart_watch_url && navigate(data.counterpart_watch_url)}>
+                      <Icon name="globe" className="h-4 w-4" />
+                      {data.is_agasobanuye ? 'Watch Original' : 'Watch Agasobanuye'}
+                    </button>
+                    {!data.counterpart_watch_url && <p className="watch-version-switch__hint">The other version is not available yet.</p>}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -843,6 +881,12 @@ export default function Watch() {
                   <div className="watch-scroll-body cn-scroll" ref={scrollBody}>
                     <div className={panel('description')} role="tabpanel">
                       <h2 className="text-xl font-bold text-white mb-4">Description</h2>
+                      {data && (
+                        <div className="watch-info-poster">
+                          <img src={data.poster_url} alt={`${data.title} poster`} loading="lazy" />
+                          <div><span>Now playing</span><strong>{data.title}</strong></div>
+                        </div>
+                      )}
                       {data && data.tagline && <p id="watch-tagline" className="text-sm text-gray-400 italic mb-4">"{data.tagline}"</p>}
                       <p id="watch-overview" className="text-sm text-gray-300 leading-relaxed">{data && data.overview}</p>
                       <div id="watch-facts" className="grid sm:grid-cols-2 gap-x-8 mt-6">

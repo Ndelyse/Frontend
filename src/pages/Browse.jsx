@@ -4,7 +4,7 @@ import FilterBar from '../components/FilterBar';
 import { CarouselItem, GridCard } from '../components/Cards';
 import Icon from '../lib/Icon';
 import { Link, useNavigate } from '../lib/router';
-import { get } from '../lib/api';
+import { get, subscribeToCatalogUpdates } from '../lib/api';
 import usePageMeta from '../lib/usePageMeta';
 import CinematicBackground from '../components/CinematicBackground';
 import { isModernCatalogItem, isPosterResolutionSufficient } from '../lib/catalog';
@@ -64,6 +64,7 @@ export default function Browse({ cfg }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filters, setFilters] = useState({ genre: '', country: '' });
   const busy = useRef(false);
+  const gridRequest = useRef(0);
   const addFeaturedUpcoming = useCallback((list) => {
     if (!list.length) return;
     setFeaturedUpcoming((previous) => {
@@ -105,8 +106,9 @@ export default function Browse({ cfg }) {
 
   // Grid (filterable, load more)
   const loadGrid = useCallback((pg, f, reset) => {
-    if (busy.current) return Promise.resolve();
+    if (busy.current && !reset) return Promise.resolve();
     busy.current = true;
+    const requestId = ++gridRequest.current;
     let url;
     if (f.genre || f.country) {
       const p = new URLSearchParams({ type: 'discover', media: mediaType, page: String(pg), limit: '24', availability: '1' });
@@ -115,19 +117,42 @@ export default function Browse({ cfg }) {
       url = '/api/catalog?' + p.toString();
     } else if (mode === 'now_playing') url = `/api/catalog?type=now_playing&page=${pg}&limit=24&availability=1`;
     else url = `/api/catalog?type=trending&media=${mediaType}&window=week&page=${pg}&limit=24&availability=1`;
-    return get(url).then((res) => {
-      const list = ((res.data && res.data.items) || []).filter(isModernCatalogItem);
+    const curatedRequest = reset && !f.genre && !f.country
+      ? get(`/api/catalog?type=curated&media=${mediaType}`).catch((error) => {
+        console.error('Curated catalog failed to load:', error);
+        return null;
+      })
+      : Promise.resolve({ data: { items: [] } });
+    return Promise.all([get(url), curatedRequest]).then(([res, curated]) => {
+      if (requestId !== gridRequest.current) return;
+      const baseList = ((res.data && res.data.items) || []).filter(isModernCatalogItem);
+      const curatedList = ((curated?.data && curated.data.items) || [])
+        .filter(isModernCatalogItem)
+        .sort((a, b) => (Date.parse(b.uploaded_at || b.created_at || '') || 0) - (Date.parse(a.uploaded_at || a.created_at || '') || 0));
+      const seen = new Set();
+      const list = [...curatedList, ...baseList].filter((item) => {
+        const key = `${item.media_type}:${item.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       const upcoming = ((res.data && res.data.upcoming) || []).filter(isModernCatalogItem);
       setTotalPages((res.data && res.data.total_pages) || 1);
       setItems((prev) => (reset ? list : prev.concat(list)));
       setUpcomingItems((prev) => (reset ? upcoming : prev.concat(upcoming)));
       setLoaded(true);
     }).catch((error) => {
-      console.error('Catalog grid failed to load:', error);
-    }).finally(() => { busy.current = false; });
+      if (requestId === gridRequest.current) console.error('Catalog grid failed to load:', error);
+    }).finally(() => {
+      if (requestId === gridRequest.current) busy.current = false;
+    });
   }, [mediaType, mode]);
 
   useEffect(() => { setPage(1); loadGrid(1, filters, true); }, [filters, loadGrid]);
+  useEffect(() => subscribeToCatalogUpdates(() => {
+    setPage(1);
+    loadGrid(1, filters, true);
+  }), [filters, loadGrid]);
 
   const loadMore = () => {
     if (busy.current || page >= totalPages) return;

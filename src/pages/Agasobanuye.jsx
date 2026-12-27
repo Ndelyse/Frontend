@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../lib/Icon';
 import PageShell from '../components/PageShell';
-import { get, post } from '../lib/api';
+import { get, post, subscribeToCatalogUpdates } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
 import usePageMeta from '../lib/usePageMeta';
@@ -95,16 +95,20 @@ const DubbedCard = memo(function DubbedCard({ item, progress }) {
   const percentage = progress && Number(progress.duration_seconds) > 0
     ? Math.min(100, Math.max(0, (Number(progress.position_seconds) / Number(progress.duration_seconds)) * 100))
     : 0;
+  const typeLabel = isSeries
+    ? `Agasobanuye Series${episodeCount ? ` · ${episodeCount} Episodes` : ''}`
+    : 'Agasobanuye Movie';
   return (
     <Link href={watchUrl(item, progress?.episode_number || 1)} className="agas-dubbed-card group block min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/45 transition-all">
       <div className="relative aspect-[2/3] overflow-hidden bg-white/5">
         <img src={item.poster_url || ''} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" decoding="async" />
-        <span className="agas-dubbed-card__type">{isSeries ? `Series • ${episodeCount} Episodes` : 'Movie'}</span>
+        <span className="agas-dubbed-card__type">{typeLabel}</span>
         {percentage > 0 && <span className="agas-progress-card__bar" style={{ width: `${percentage}%` }} />}
       </div>
       <div className="p-3">
         <p className="truncate text-sm font-semibold text-white">{item.title}</p>
         <p className="mt-1 truncate text-xs text-gray-400">{item.year || ''}{item.interpreter ? ` · ${item.interpreter}` : ''}</p>
+        <span className="agas-dubbed-card__watch">Watch Now</span>
       </div>
     </Link>
   );
@@ -129,18 +133,23 @@ export default function Agasobanuye() {
 
   useEffect(() => {
     let active = true;
-    get('/api/catalog?type=agasobanuye')
-      .then((response) => {
-        if (!active) return;
-        setRows((response.data?.rows || []).filter((row) => row.items?.length));
-        setStatus('ready');
-      })
-      .catch((error) => {
-        if (!active) return;
-        console.error('Agasobanuye catalog failed to load:', error);
-        setStatus('error');
-      });
-    return () => { active = false; };
+    const loadCatalog = () => {
+      setStatus('loading');
+      get('/api/catalog?type=agasobanuye')
+        .then((response) => {
+          if (!active) return;
+          setRows((response.data?.rows || []).filter((row) => row.items?.length));
+          setStatus('ready');
+        })
+        .catch((error) => {
+          if (!active) return;
+          console.error('Agasobanuye catalog failed to load:', error);
+          setStatus('error');
+        });
+    };
+    loadCatalog();
+    const unsubscribe = subscribeToCatalogUpdates(loadCatalog);
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   useEffect(() => {

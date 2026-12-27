@@ -12,10 +12,11 @@ const NAV = [
   { key: 'upload', label: 'Upload Video', href: 'admin/upload.html', icon: 'upload' },
   { key: 'users', label: 'Users', href: 'admin/users.html', icon: 'users' },
   { key: 'visitors', label: 'Visitors', href: 'admin/visitors.html', icon: 'eye' },
+  { key: 'owner-profile', label: 'Owner Profile', href: 'admin/owner-profile.html', icon: 'user' },
 ];
 
 const FlashCtx = createContext(() => {});
-/** flash('success' | 'error', message) — banner at the top of the page content for 5s. */
+/** flash('success' | 'error', message) — auto-dismissed admin toast. */
 export const useFlash = () => useContext(FlashCtx);
 
 export default function AdminLayout({ active, title, subtitle, children }) {
@@ -28,13 +29,24 @@ export default function AdminLayout({ active, title, subtitle, children }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [flashes, setFlashes] = useState([]);
   const [now, setNow] = useState(() => new Date());
+  const flashTimers = useRef(new Map());
   const profileRef = useRef(null);
   const profileButtonRef = useRef(null);
 
+  const dismissFlash = useCallback((id) => {
+    const timer = flashTimers.current.get(id);
+    if (timer) window.clearTimeout(timer);
+    flashTimers.current.delete(id);
+    setFlashes((current) => current.filter((item) => item.id !== id));
+  }, []);
   const flash = useCallback((type, message) => {
     const id = Math.random().toString(36).slice(2);
-    setFlashes((f) => [{ id, type, message }, ...f]);
-    setTimeout(() => setFlashes((f) => f.filter((x) => x.id !== id)), 5000);
+    setFlashes((current) => [{ id, type, message: String(message) }, ...current]);
+    flashTimers.current.set(id, window.setTimeout(() => dismissFlash(id), 5000));
+  }, [dismissFlash]);
+  useEffect(() => () => {
+    flashTimers.current.forEach((timer) => window.clearTimeout(timer));
+    flashTimers.current.clear();
   }, []);
   useEffect(() => { setOpen(false); setProfileOpen(false); }, [active]);
   useEffect(() => {
@@ -82,6 +94,15 @@ export default function AdminLayout({ active, title, subtitle, children }) {
 
   return (
     <div className="admin-shell" id="admin-shell-root">
+      <div className="admin-toast-region" aria-live="polite" aria-relevant="additions">
+        {flashes.map((item) => (
+          <div key={item.id} className={'admin-toast admin-toast--' + item.type} role={item.type === 'error' ? 'alert' : 'status'}>
+            <span className="admin-toast-icon" aria-hidden="true">{item.type === 'error' ? '!' : '✓'}</span>
+            <p className="admin-toast-message">{item.message}</p>
+            <button type="button" className="admin-toast-close" aria-label="Dismiss notification" onClick={() => dismissFlash(item.id)}>&times;</button>
+          </div>
+        ))}
+      </div>
       <button type="button" className={'admin-sidebar-overlay' + (open ? ' is-open' : '')} id="admin-sidebar-overlay" aria-label="Close admin navigation" onClick={() => setOpen(false)}></button>
       <aside className={'admin-sidebar' + (open ? ' is-open' : '')} id="admin-sidebar">
         <Link href="admin/dashboard.html" className="admin-sidebar-brand">
@@ -145,7 +166,6 @@ export default function AdminLayout({ active, title, subtitle, children }) {
           </div>
         </header>
         <div className="admin-content" id="admin-content">
-          {flashes.map((f) => <div key={f.id} className={'admin-flash admin-flash--' + f.type}>{f.message}</div>)}
           <FlashCtx.Provider value={flash}>{children}</FlashCtx.Provider>
         </div>
       </main>

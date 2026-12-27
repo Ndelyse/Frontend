@@ -9,9 +9,11 @@ import Agasobanuye from './pages/Agasobanuye';
 import Watch from './pages/Watch';
 import Upcoming from './pages/Upcoming';
 import Profile from './pages/Profile';
+import OwnerShowcase from './components/OwnerShowcase';
 import { Login, Signup } from './pages/AuthPages';
 import Dashboard from './admin/Dashboard';
 import Movies from './admin/Movies';
+import OwnerProfile from './admin/OwnerProfile';
 import { Categories, Countries } from './admin/Lists';
 import { Users, Upload, Analytics, Visitors, Settings, System } from './admin/Misc';
 
@@ -25,7 +27,7 @@ const ROUTES = {
   '/chine': Chine, '/watch': Watch, '/login': Login, '/signup': Signup, '/profile': Profile,
   '/admin': Dashboard, '/admin/dashboard': Dashboard, '/admin/movies': Movies, '/admin/categories': Categories,
   '/admin/countries': Countries, '/admin/upload': Upload, '/admin/users': Users, '/admin/analytics': Analytics,
-  '/admin/visitors': Visitors, '/admin/settings': Settings, '/admin/system': System,
+  '/admin/visitors': Visitors, '/admin/settings': Settings, '/admin/owner-profile': OwnerProfile, '/admin/system': System,
 };
 
 function NotFound() {
@@ -58,7 +60,7 @@ function Globals() {
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
   }, []);
-  return null;
+  return path.startsWith('/admin') ? null : <OwnerShowcase />;
 }
 
 function Routes() {
