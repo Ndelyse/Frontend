@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import Icon from '../lib/Icon';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
@@ -10,25 +10,53 @@ import { GOOGLE_OAUTH_CONFIGURED } from '../lib/googleOAuth';
 const ICON_CLS = 'w-[1.125rem] h-[1.125rem]';
 const ERR_CLS = 'mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200';
 
-function SocialButtons({ onGoogleCredential, onGoogleError, disabled = false }) {
+function SocialButtons({ onGoogleCredential, onGoogleError, signup = false, disabled = false }) {
+  const googleButtonRef = useRef(null);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
+  const googleLabel = signup ? 'Sign up with Google' : 'Continue with Google';
+
+  useLayoutEffect(() => {
+    const container = googleButtonRef.current;
+    if (!container || !GOOGLE_OAUTH_CONFIGURED) return undefined;
+
+    const updateWidth = () => {
+      const width = container.clientWidth;
+      setGoogleButtonWidth((current) => current === width ? current : width);
+    };
+    updateWidth();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="auth-social-buttons">
       {GOOGLE_OAUTH_CONFIGURED ? (
-        <div className={`auth-google-login${disabled ? ' is-disabled' : ''}`} aria-disabled={disabled}>
-          <GoogleLogin
-            onSuccess={(response) => response.credential ? onGoogleCredential(response.credential) : onGoogleError()}
-            onError={onGoogleError}
-            text="continue_with"
-            theme="filled_black"
-            shape="pill"
-            size="large"
-            width="200"
-          />
+        <div ref={googleButtonRef} className={`auth-google-login${disabled ? ' is-disabled' : ''}`} aria-disabled={disabled}>
+          {googleButtonWidth > 0 && (
+            <GoogleLogin
+              onSuccess={(response) => response.credential ? onGoogleCredential(response.credential) : onGoogleError()}
+              onError={onGoogleError}
+              text={signup ? 'signup_with' : 'continue_with'}
+              theme="filled_black"
+              shape="pill"
+              size="large"
+              logo_alignment="left"
+              width={googleButtonWidth}
+              containerProps={{ className: 'auth-google-login__button' }}
+            />
+          )}
         </div>
       ) : (
-        <button type="button" className="auth-social-btn" disabled aria-label="Continue with Google" title="Set VITE_GOOGLE_CLIENT_ID to a valid Google OAuth client ID.">
+        <button type="button" className="auth-social-btn" disabled aria-label={googleLabel} title="Set VITE_GOOGLE_CLIENT_ID to a valid Google OAuth client ID.">
           <Icon name="google" className="w-4 h-4" />
-          <span>Continue with Google</span>
+          <span>{googleLabel}</span>
         </button>
       )}
     </div>
@@ -207,10 +235,10 @@ export function Signup() {
                       <input type="checkbox" name="agree_terms" required className="auth-check mt-0.5" checked={f.agree} onChange={set('agree')} />
                       <span>I agree to the <a href="#" onClick={(e) => e.preventDefault()} className="text-orange-400 font-semibold hover:underline">Terms of Service</a> and <a href="#" onClick={(e) => e.preventDefault()} className="text-orange-400 font-semibold hover:underline">Privacy Policy</a>.</span>
                     </label>
-                    <button type="submit" id="signup-submit" className="auth-submit-btn auth-signup-submit" disabled={busy}>Sign up <span><Icon name="chevron" className="w-4 h-4" /></span></button>
+                    <button type="submit" id="signup-submit" className="auth-submit-btn auth-signup-submit" disabled={busy}>Sign up</button>
                   </form>
                   <div className="auth-divider">or</div>
-                  <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} disabled={busy} />
+                  <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} signup disabled={busy} />
                   <p className="auth-switch-link">Already have an account? <Link href="login.html">Log in</Link></p>
                 </div>
               )}
