@@ -497,6 +497,25 @@ html:has(body.admin-body)::-webkit-scrollbar-thumb:hover, body.admin-body *::-we
     .admin-modal-actions { align-items: stretch; flex-direction: column; }
     .admin-modal-actions > .flex { justify-content: flex-end; }
 }
+.admin-user-dialog-overlay { align-items: center; }
+.admin-user-modal { width: min(100%, 560px); max-width: 560px; padding: clamp(1.1rem, 3vw, 1.7rem); }
+.admin-user-thread { display: grid; gap: .65rem; max-height: min(48vh, 390px); overflow: auto; padding: .2rem .15rem; }
+.admin-user-message { padding: .75rem .85rem; border: 1px solid rgba(220, 230, 255, .12); border-radius: .8rem; background: rgba(4, 8, 20, .5); }
+.admin-user-message.is-admin { border-color: rgba(255, 150, 88, .24); background: rgba(255, 106, 26, .08); }
+.admin-user-message strong { display: block; color: #fff; font-size: .78rem; }
+.admin-user-message p { margin-top: .35rem; color: rgba(235, 239, 250, .85); font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-user-message time { display: block; margin-top: .4rem; color: rgba(220, 228, 250, .52); font-size: .68rem; }
+.admin-user-visit-total { margin: -.4rem 0 .85rem; color: #ffad72; font-size: .85rem; font-weight: 750; }
+.admin-user-message-form { display: grid; gap: .7rem; margin-top: 1rem; }
+.admin-user-message-form .admin-btn { justify-self: end; }
+.admin-reset-avatar { margin-top: .2rem; padding: 0; border: 0; background: transparent; color: #ffad72; font: inherit; font-size: .68rem; cursor: pointer; }
+.admin-reset-avatar:hover { color: #fff; }
+.admin-uploaded-items { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid rgba(225, 233, 255, .1); }
+.admin-uploaded-items .admin-source-toggle { margin-bottom: .85rem; }
+.admin-uploaded-link { display: block; max-width: 46rem; overflow: hidden; color: #ffad72; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-uploaded-link:hover { color: white; }
+.admin-table .admin-badge:disabled { cursor: default; }
+.admin-panel-head > .admin-btn.is-active { color: #fff; border-color: rgba(255, 150, 88, .38); background: rgba(255, 106, 26, .15); }
 
 .admin-toast-region {
     position: fixed;

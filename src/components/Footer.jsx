@@ -13,7 +13,7 @@ function Updates({ updates }) {
   if (updates === false) return <p className="text-gray-500 text-xs">Updates are temporarily unavailable.</p>;
   if (!updates.length) return <p className="text-gray-500 text-xs leading-relaxed">No movie updates yet. Check back soon.</p>;
   return updates.slice(0, 3).map((u) => (
-    <div className="cn-footer-update-item" key={u.id}>
+    <div className="cn-footer-update-item" id={`cn-footer-update-${u.id}`} key={u.id}>
       <span className="cn-footer-update-icon"><Icon name="alert" className="w-3.5 h-3.5" /></span>
       <div className="min-w-0">
         <p className="cn-footer-update-message">{u.message || 'New update from CineNova.'}</p>

@@ -99,16 +99,16 @@ const DubbedCard = memo(function DubbedCard({ item, progress }) {
     ? `Agasobanuye Series${episodeCount ? ` · ${episodeCount} Episodes` : ''}`
     : 'Agasobanuye Movie';
   return (
-    <Link href={watchUrl(item, progress?.episode_number || 1)} className="agas-dubbed-card group block min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/45 transition-all">
+    <Link href={watchUrl(item, progress?.episode_number || 1)} aria-label={`Watch ${item.title}`} className="agas-dubbed-card movie-card group block min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/45 transition-all">
       <div className="relative aspect-[2/3] overflow-hidden bg-white/5">
         <img src={item.poster_url || ''} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" decoding="async" />
         <span className="agas-dubbed-card__type">{typeLabel}</span>
         {percentage > 0 && <span className="agas-progress-card__bar" style={{ width: `${percentage}%` }} />}
-      </div>
-      <div className="p-3">
-        <p className="truncate text-sm font-semibold text-white">{item.title}</p>
-        <p className="mt-1 truncate text-xs text-gray-400">{item.year || ''}{item.interpreter ? ` · ${item.interpreter}` : ''}</p>
-        <span className="agas-dubbed-card__watch">Watch Now</span>
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/80 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <p className="truncate text-sm font-bold text-white">{item.title}</p>
+          <p className="mt-1 truncate text-[10px] text-gray-300">{item.year || ''}{item.interpreter ? ` · ${item.interpreter}` : ''}</p>
+          <span className="card-action card-watch-button mt-2 w-full rounded-lg py-2 text-center text-[11px] font-bold">Watch Now</span>
+        </div>
       </div>
     </Link>
   );

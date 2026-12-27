@@ -1501,3 +1501,37 @@ html.auth-html, body.auth-page {
 }
 .cast-card-sm .cast-avatar-fallback { border-radius: .6rem; }
 .cast-card-sm p { line-height: 1.2; }
+
+.profile-tabs {
+    display: flex;
+    gap: .45rem;
+    margin-bottom: .85rem;
+    padding: .3rem;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: .9rem;
+    background: rgba(0,0,0,.38);
+}
+.profile-tabs button {
+    flex: 1;
+    padding: .65rem .8rem;
+    border: 1px solid transparent;
+    border-radius: .65rem;
+    background: transparent;
+    color: rgba(229,231,235,.68);
+    font-size: .82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.profile-tabs button.is-active {
+    border-color: rgba(255,106,26,.28);
+    background: rgba(255,106,26,.13);
+    color: #fff;
+}
+.profile-message-thread { display: grid; max-height: 420px; gap: .7rem; overflow-y: auto; }
+.profile-message { padding: .8rem .9rem; border: 1px solid rgba(255,255,255,.1); border-radius: .85rem; background: rgba(255,255,255,.035); }
+.profile-message.is-reply { border-color: rgba(255,106,26,.22); background: rgba(255,106,26,.07); }
+.profile-message strong { color: #fff; font-size: .78rem; }
+.profile-message time { color: rgba(209,213,219,.58); font-size: .68rem; }
+.profile-message p { margin-top: .5rem; color: rgba(243,244,246,.88); font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-reply-form { display: grid; gap: .75rem; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.1); }
+.profile-reply-form textarea { resize: vertical; }
