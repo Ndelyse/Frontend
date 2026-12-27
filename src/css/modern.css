@@ -293,9 +293,34 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .watch-section--player > div:first-child { min-width: 0; }
 .watch-episodes-card--series {
-    display: flex; flex-direction: column; align-self: start;
-    height: 424px; min-height: 0; overflow: hidden;
+    position: relative; display: flex; flex-direction: column; align-self: start;
+    height: 509px; min-height: 0; overflow: hidden;
 }
+.watch-season-view-all {
+    color: #fb923c; font-size: .68rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+    transition: color .2s ease;
+}
+.watch-season-view-all:hover { color: #fdba74; }
+.watch-season-drawer {
+    position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column;
+    padding: 1.15rem; border: 1px solid rgba(255,255,255,.14); border-radius: 1rem;
+    background: rgba(15,18,24,.82); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    box-shadow: 0 18px 48px rgba(0,0,0,.4);
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(14px);
+    transition: opacity .24s ease, transform .24s ease, visibility .24s ease;
+}
+.watch-season-drawer.is-open {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(0);
+}
+.watch-season-drawer__heading { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: .75rem; }
+.watch-season-drawer__close {
+    display: inline-flex; height: 2rem; width: 2rem; flex: 0 0 auto; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: rgba(255,255,255,.8);
+    background: rgba(255,255,255,.06); transition: color .2s ease, background .2s ease;
+}
+.watch-season-drawer__close:hover { color: #fff; background: rgba(255,255,255,.14); }
+.watch-season-drawer__seasons { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+.watch-season-drawer__episodes { min-height: 0; flex: 1 1 auto; overflow-y: auto; margin: .9rem -.3rem 0 0; padding-right: .25rem; }
 .watch-episodes-card--series #switcher-list {
     flex: 1 1 auto; min-height: 0; max-height: none !important;
 }
@@ -428,7 +453,7 @@ body #main-content .season-button.is-active {
     .movie-part-selector { gap: .55rem; }
     .movie-part-selector__scroll { flex: 0 1 auto; }
     body #main-content .movie-part-button { min-height: 2.25rem; padding: .42rem .7rem; font-size: .72rem; }
-    .watch-episodes-card--series { height: 424px; }
+    .watch-episodes-card--series { height: 509px; }
     .watch-section--player > div:first-child { display: flex; flex-direction: column; }
     .watch-section--player #player-frame { order: 1; flex: 0 0 auto; width: 100%; }
     .watch-section--player .movie-part-selector { order: 2; flex: 0 0 auto; }
@@ -1271,7 +1296,7 @@ body #main-content :is(#hero-watch-btn, #hero-watch-later-btn, #loadMoreBtn).her
 }
 .agas-dubbed-card__watch {
     display: block; margin-top: .75rem; padding: .55rem .7rem; border: 1px solid rgba(255,107,0,.4);
-    border-radius: .6rem; background: linear-gradient(135deg, #ff8a3d, #e5480b);
+    border-radius: .6rem; background: #ff5c16;
     color: #fff; font-size: .72rem; font-weight: 800; text-align: center;
     box-shadow: 0 7px 18px -10px rgba(255,107,0,.8); transition: filter .2s ease, transform .2s ease;
 }

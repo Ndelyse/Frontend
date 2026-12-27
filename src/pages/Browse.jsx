@@ -219,12 +219,17 @@ export default function Browse({ cfg }) {
       {loaded && upcomingDisplayItems.length > 0 && (
         <section id="upcoming-grid-section" className="reveal py-10 bg-black/40 backdrop-blur-sm relative z-10">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 id="upcoming-grid-title" className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2 mb-6">
-              <span className="section-icon"><Icon name={cfg.gridIcon} className="w-4 h-4" /></span>
-              {mediaType === 'tv' ? 'Upcoming Series' : 'Upcoming Movies'}
-            </h2>
-            <div id="upcomingMovieGrid" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
-              {upcomingDisplayItems.map((item, i) => <GridCard key={item.media_type + item.id + '-upcoming-' + i} item={item} />)}
+            <div className="mb-6 flex items-center justify-between gap-4">
+              <h2 id="upcoming-grid-title" className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                <span className="section-icon"><Icon name={cfg.gridIcon} className="w-4 h-4" /></span>
+                {mediaType === 'tv' ? 'Upcoming Series' : 'Upcoming Movies'}
+              </h2>
+              <Link href={mediaType === 'tv' ? '/upcoming?media=tv' : '/upcoming'} className="home-browse-link shrink-0">
+                View All <Icon name="chevron" className="w-4 h-4" />
+              </Link>
+            </div>
+            <div id="upcomingMovieGrid" className="flex gap-4 overflow-x-auto hide-scrollbar pb-4">
+              {upcomingDisplayItems.map((item, i) => <CarouselItem key={item.media_type + item.id + '-upcoming-' + i} item={item} />)}
             </div>
           </div>
         </section>

@@ -508,6 +508,7 @@ html:has(body.admin-body)::-webkit-scrollbar-thumb:hover, body.admin-body *::-we
 .admin-user-visit-total { margin: -.4rem 0 .85rem; color: #ffad72; font-size: .85rem; font-weight: 750; }
 .admin-user-message-form { display: grid; gap: .7rem; margin-top: 1rem; }
 .admin-user-message-form .admin-btn { justify-self: end; }
+.admin-agas-embed-row .admin-episode-fields { grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); }
 .admin-reset-avatar { margin-top: .2rem; padding: 0; border: 0; background: transparent; color: #ffad72; font: inherit; font-size: .68rem; cursor: pointer; }
 .admin-reset-avatar:hover { color: #fff; }
 .admin-uploaded-items { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid rgba(225, 233, 255, .1); }
@@ -516,6 +517,9 @@ html:has(body.admin-body)::-webkit-scrollbar-thumb:hover, body.admin-body *::-we
 .admin-uploaded-link:hover { color: white; }
 .admin-table .admin-badge:disabled { cursor: default; }
 .admin-panel-head > .admin-btn.is-active { color: #fff; border-color: rgba(255, 150, 88, .38); background: rgba(255, 106, 26, .15); }
+@media (max-width: 420px) {
+    .admin-agas-embed-row .admin-episode-fields { grid-template-columns: 1fr; }
+}
 
 .admin-toast-region {
     position: fixed;

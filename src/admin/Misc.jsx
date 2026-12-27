@@ -164,13 +164,15 @@ function UploadInner() {
   const [listLoading, setListLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const file = useRef(null);
   useEffect(() => {
     Promise.all([get('/api/admin/movies'), get('/api/updates?limit=3')])
       .then(([moviesResponse, postsResponse]) => {
         setUploadedMovies((moviesResponse.data?.movies || []).flatMap((movie) => (
           (movie.video_urls || []).map((videoUrl) => ({
-            id: `${movie.slug}-${videoUrl}`, title: movie.title, url: videoUrl,
+            id: `${movie.slug}-${videoUrl}`, slug: movie.slug, title: movie.title, url: videoUrl,
           }))
         )));
         setUploadedPosts(postsResponse.data?.updates || []);
@@ -186,6 +188,43 @@ function UploadInner() {
     post('/api/admin/upload', fd)
       .then((res) => { setBusy(false); setUrl(window.location.origin + res.data.url); flash('success', 'Upload complete.'); })
       .catch((err) => { setBusy(false); flash('error', err.message); });
+  };
+  const copyVideoLink = async (videoUrl) => {
+    const directUrl = videoUrl.startsWith('/') ? `${window.location.origin}${videoUrl}` : videoUrl;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(directUrl);
+      else {
+        const input = document.createElement('textarea');
+        input.value = directUrl;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Clipboard access is unavailable.');
+      }
+      flash('success', 'Video link copied.');
+    } catch (error) {
+      flash('error', error.message || 'Could not copy the video link.');
+    }
+  };
+  const removeVideo = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const response = await post('/api/admin/upload', {
+        action: 'delete-video', slug: deleteTarget.slug, url: deleteTarget.url,
+      });
+      setUploadedMovies((current) => current.filter((movie) => movie.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      flash('success', response.message || 'Video source deleted.');
+    } catch (error) {
+      flash('error', error.message || 'Could not delete the video source.');
+    } finally {
+      setDeleting(false);
+    }
   };
   return (
     <div className="admin-panel">
@@ -213,13 +252,17 @@ function UploadInner() {
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Title</th><th>Direct URL / Link</th></tr></thead>
+              <thead><tr><th>Title</th><th>Direct URL / Link</th>{uploadedView === 'movies' && <th>Actions</th>}</tr></thead>
               <tbody>
-                {listLoading ? <tr><td colSpan={2} className="admin-table-empty">Loading uploaded items…</td></tr>
+                {listLoading ? <tr><td colSpan={uploadedView === 'movies' ? 3 : 2} className="admin-table-empty">Loading uploaded items…</td></tr>
                   : uploadedView === 'movies' ? (uploadedMovies.length ? uploadedMovies.map((movie) => {
                     const directUrl = movie.url.startsWith('/') ? `${window.location.origin}${movie.url}` : movie.url;
-                    return <tr key={movie.id}><td className="admin-cell-title">{movie.title}</td><td><a className="admin-uploaded-link" href={directUrl} target="_blank" rel="noreferrer">{directUrl}</a></td></tr>;
-                  }) : <tr><td colSpan={2} className="admin-table-empty">No uploaded movie sources found.</td></tr>)
+                    return <tr key={movie.id}><td className="admin-cell-title">{movie.title}</td><td><a className="admin-uploaded-link" href={directUrl} target="_blank" rel="noreferrer">{directUrl}</a></td>
+                      <td><div className="flex justify-end gap-2">
+                        <button type="button" className="admin-icon-btn" title="Copy video link" aria-label={`Copy link for ${movie.title}`} onClick={() => copyVideoLink(movie.url)}><Icon name="copy" className="w-4 h-4" /></button>
+                        <button type="button" className="admin-icon-btn admin-icon-btn--danger" title="Delete video source" aria-label={`Delete video source for ${movie.title}`} onClick={() => setDeleteTarget(movie)}><Icon name="trash" className="w-4 h-4" /></button>
+                      </div></td></tr>;
+                  }) : <tr><td colSpan={3} className="admin-table-empty">No uploaded movie sources found.</td></tr>)
                     : (uploadedPosts.length ? uploadedPosts.map((postItem) => {
                       const postUrl = `${window.location.origin}/#cn-footer-update-${postItem.id}`;
                       return <tr key={postItem.id}><td className="admin-cell-title">{postItem.movie_title || postItem.message || 'Update'}</td><td><a className="admin-uploaded-link" href={postUrl} target="_blank" rel="noreferrer">{postUrl}</a></td></tr>;
@@ -228,6 +271,15 @@ function UploadInner() {
             </table>
           </div>
         </section>
+      </div>
+      <div className={'admin-modal-overlay admin-glass-overlay admin-user-dialog-overlay' + (deleteTarget ? ' is-open' : '')}
+        onClick={(event) => { if (event.target === event.currentTarget && !deleting) setDeleteTarget(null); }}>
+        {deleteTarget && <div className="admin-modal admin-glass-modal admin-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="upload-delete-heading">
+          <div className="admin-delete-mark"><Icon name="trash" className="w-5 h-5" /></div>
+          <h2 id="upload-delete-heading">Delete this video source?</h2>
+          <p>This will remove <strong>{deleteTarget.title}</strong>&apos;s source from the catalog. A local upload is deleted only when no other title uses it.</p>
+          <div className="admin-modal-actions"><button type="button" className="admin-btn admin-btn-ghost" disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" className="admin-btn admin-btn-danger" disabled={deleting} onClick={removeVideo}>{deleting ? 'Deleting…' : 'Delete source'}</button></div>
+        </div>}
       </div>
     </div>
   );

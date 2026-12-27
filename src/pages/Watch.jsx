@@ -158,9 +158,12 @@ export default function Watch() {
   const [notice, setNotice] = useState('');
   const [caption, setCaption] = useState({ title: '', overview: '' });
   const [endPrompt, setEndPrompt] = useState(null);
+  const [seasonDrawerOpen, setSeasonDrawerOpen] = useState(false);
   const [hud, setHud] = useState('');
   const scrollBody = useRef(null);
   const videoRef = useRef(null);
+  const seasonDrawerRef = useRef(null);
+  const seasonViewAllRef = useRef(null);
   const hudTimeout = useRef(null);
   const loadedTitleKey = useRef('');
   const pendingNextSeason = useRef(null);
@@ -263,6 +266,7 @@ export default function Watch() {
     if (isNewTitle) {
       loadedTitleKey.current = titleKey;
       setSelectedSeason(requestSeason);
+      setSeasonDrawerOpen(false);
       setData(null); setMode('poster'); setEmbed(null); setActiveControl(null); setActiveItem(0); setNotice(''); setTab('description'); setCaption({ title: '', overview: '' }); setEndPrompt(null);
     }
     get(`/api/watch?id=${id}&type=${mediaType}&season=${requestSeason}&ep=${episode}`).then((res) => {
@@ -312,6 +316,22 @@ export default function Watch() {
   }, [id, mediaType, season, episode, explicitEpisode, selectedSeason, playEmbed]);
 
   useEffect(() => { if (scrollBody.current) scrollBody.current.scrollTop = 0; }, [tab]);
+  useEffect(() => {
+    if (!seasonDrawerOpen) return undefined;
+    const closeOnOutsidePointer = (event) => {
+      if (seasonDrawerRef.current?.contains(event.target) || seasonViewAllRef.current?.contains(event.target)) return;
+      setSeasonDrawerOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setSeasonDrawerOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [seasonDrawerOpen]);
   useEffect(() => {
     if (!endPrompt) return undefined;
     const closeOnEscape = (event) => {
@@ -752,7 +772,7 @@ export default function Watch() {
                     <span className="movie-part-selector__label">Parts:</span>
                     <div className="movie-part-selector__scroll">
                       {movieParts.map((part, index) => {
-                        const label = index < 26 ? `Part ${String.fromCharCode(65 + index)}` : `Part ${index + 1}`;
+                        const label = part.label || (index < 26 ? `Part ${String.fromCharCode(65 + index)}` : `Part ${index + 1}`);
                         return (
                           <button key={`${part.label}-${part.url}`} type="button" aria-pressed={activeItem === index}
                             onClick={() => clickMoviePart(part, index)}
@@ -791,7 +811,12 @@ export default function Watch() {
               <div className={'rounded-2xl bg-black/30 border border-white/5 p-5' + (seasons.length ? ' watch-episodes-card--series' : ' watch-episodes-card--movie')}>
                 {seasons.length > 0 && (
                   <div id="season-selector" className="mb-5">
-                    <h2 className="text-xs font-bold uppercase tracking-wide text-white/80 mb-3">Seasons</h2>
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h2 className="text-xs font-bold uppercase tracking-wide text-white/80">Seasons</h2>
+                      <button ref={seasonViewAllRef} type="button" className="watch-season-view-all"
+                        aria-expanded={seasonDrawerOpen} aria-controls="watch-season-drawer"
+                        onClick={() => setSeasonDrawerOpen(true)}>View All</button>
+                    </div>
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a season">
                       {seasons.map((item) => (
                         <button key={item.season_number} type="button" aria-pressed={selectedSeason === item.season_number}
@@ -850,6 +875,45 @@ export default function Watch() {
                     </Link>
                   ))}
                 </div>
+                {seasons.length > 0 && (
+                  <div ref={seasonDrawerRef} id="watch-season-drawer" className={'watch-season-drawer' + (seasonDrawerOpen ? ' is-open' : '')}
+                    aria-hidden={!seasonDrawerOpen}>
+                    <div className="watch-season-drawer__heading">
+                      <h2 className="text-sm font-bold text-white">All Episodes</h2>
+                      <button type="button" className="watch-season-drawer__close" aria-label="Close seasons and episodes"
+                        onClick={() => setSeasonDrawerOpen(false)}><Icon name="close" className="h-4 w-4" /></button>
+                    </div>
+                    <div className="watch-season-drawer__seasons" role="group" aria-label="Choose a season">
+                      {seasons.map((item) => (
+                        <button key={item.season_number} type="button" aria-pressed={selectedSeason === item.season_number}
+                          onClick={() => { setSelectedSeason(item.season_number); setActiveItem(0); }}
+                          className={'season-button' + (selectedSeason === item.season_number ? ' is-active' : '')}>
+                          S{item.season_number}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="watch-season-drawer__episodes cn-scroll">
+                      {items.map((ep, index) => ep.kind === 'episode' && (
+                        <button type="button" key={ep.episode_number} aria-pressed={index === activeItem}
+                          onClick={() => clickEpisode(ep, index)}
+                          className={'episode-item w-full ' + (index === activeItem ? 'is-active' : '')}>
+                          <div className="episode-thumb">
+                            {ep.still_url
+                              ? <img src={ep.still_url} alt="" loading="lazy" />
+                              : <div className="h-full w-full flex items-center justify-center"><Icon name="film" className="w-4 h-4 text-white/25" /></div>}
+                          </div>
+                          <div className="text-left min-w-0">
+                            <p className="text-xs font-semibold text-white truncate">Ep {ep.episode_number} · {ep.name}</p>
+                            <p className="text-[11px] text-gray-500 truncate">{ep.overview}</p>
+                          </div>
+                        </button>
+                      ))}
+                      {items.every((item) => item.kind !== 'episode') && (
+                        <p className="px-3 py-5 text-xs text-gray-400">No episodes are available for this season.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {data && (
                   <div className="watch-version-switch">
                     <p className="watch-version-switch__label">Available version</p>

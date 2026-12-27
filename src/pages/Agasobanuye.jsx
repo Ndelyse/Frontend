@@ -107,7 +107,7 @@ const DubbedCard = memo(function DubbedCard({ item, progress }) {
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/80 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
           <p className="truncate text-sm font-bold text-white">{item.title}</p>
           <p className="mt-1 truncate text-[10px] text-gray-300">{item.year || ''}{item.interpreter ? ` · ${item.interpreter}` : ''}</p>
-          <span className="card-action card-watch-button mt-2 w-full rounded-lg py-2 text-center text-[11px] font-bold">Watch Now</span>
+          <span className="agas-dubbed-card__watch">Watch Now</span>
         </div>
       </div>
     </Link>
