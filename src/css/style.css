@@ -141,7 +141,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .filter-dropdown.is-open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
 
-#profile-dropdown.is-open { opacity: 1 !important; pointer-events: auto !important; transform: translateY(0) scale(1) !important; }
+.cn-account-menu__dropdown.is-open { opacity: 1 !important; pointer-events: auto !important; transform: translateY(0) scale(1) !important; }
 
 #search-overlay { transition: opacity 0.3s ease, transform 0.3s ease; }
 #search-overlay.hidden { display: none; }
@@ -1003,17 +1003,6 @@ html.auth-html, body.auth-page {
 .catalog-hero #hero-desc { margin-top: .75rem; }
 .catalog-hero #hero-content > div:last-child { margin-top: 1rem; }
 .catalog-hero #hero-thumbs { margin-top: 1rem; }
-.hero-background-image {
-    filter: saturate(1.04) contrast(1.03);
-    transform: scale(1.015);
-}
-.hero-background-image--current {
-    animation: heroBackgroundFade 1.4s ease both;
-}
-@keyframes heroBackgroundFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
 .hero-description-clamp {
     display: -webkit-box;
     overflow: hidden;

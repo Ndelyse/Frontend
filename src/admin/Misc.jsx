@@ -3,6 +3,7 @@ import AdminLayout, { useFlash } from './AdminLayout';
 import Icon from '../lib/Icon';
 import { get, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import UserAvatar from '../components/UserAvatar';
 
 // ---------------- Users ----------------
 function UsersInner() {
@@ -10,12 +11,26 @@ function UsersInner() {
   const me = useAuth().user;
   const [rows, setRows] = useState([]);
   const [roles, setRoles] = useState({});
+  const [resettingAvatar, setResettingAvatar] = useState(null);
   const load = useCallback(() => get('/api/admin/users').then((r) => { const u = (r.data && r.data.users) || []; setRows(u); setRoles({}); }).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
 
   const act = (body, okMsg, withCatch = true) => {
     const p = post('/api/admin/users', body).then(() => { flash('success', okMsg); load(); });
     return withCatch ? p.catch((err) => flash('error', err.message)) : p;
+  };
+  const resetAvatar = async (user) => {
+    if (!window.confirm(`Reset ${user.name || user.username}'s avatar?`)) return;
+    setResettingAvatar(user.id);
+    try {
+      await post('/api/admin/users', { action: 'reset-avatar', id: user.id });
+      setRows((current) => current.map((row) => row.id === user.id ? { ...row, avatar_url: null } : row));
+      flash('success', 'User avatar reset.');
+    } catch (err) {
+      flash('error', err.message || 'Could not reset this avatar.');
+    } finally {
+      setResettingAvatar(null);
+    }
   };
 
   return (
@@ -30,7 +45,7 @@ function UsersInner() {
               const self = me && u.id === me.id;
               return (
                 <tr key={u.id} data-id={u.id}>
-                  <td><div className="admin-row-flex"><div className="admin-user-avatar">{(u.username || '?').charAt(0).toUpperCase()}</div>
+                  <td><div className="admin-row-flex"><UserAvatar user={u} size={34} className="admin-user-avatar" />
                     <div><p className="admin-cell-title">{u.username}</p><p className="admin-cell-sub">{u.email || ''}</p></div></div></td>
                   <td><select className="admin-select" data-field="role" disabled={self} value={roles[u.id] || (u.role === 'admin' ? 'admin' : 'user')} onChange={(e) => setRoles((r) => ({ ...r, [u.id]: e.target.value }))}>
                     <option value="user">User</option><option value="admin">Admin</option></select></td>
@@ -39,6 +54,7 @@ function UsersInner() {
                   <td className="text-gray-500">{u.joined || '—'}</td>
                   <td><div className="flex gap-2 justify-end">
                     <button className="admin-btn admin-btn-ghost admin-btn-sm" data-action="save" onClick={() => act({ action: 'update', id: u.id, role: roles[u.id] || (u.role === 'admin' ? 'admin' : 'user') }, 'User updated.')}>Save</button>
+                    {u.avatar_url && <button className="admin-btn admin-btn-ghost admin-btn-sm" data-action="reset-avatar" disabled={resettingAvatar === u.id} onClick={() => resetAvatar(u)}>{resettingAvatar === u.id ? 'Resetting…' : 'Reset Avatar'}</button>}
                     <button className="admin-icon-btn admin-icon-btn--danger" data-action="suspend" title={suspended ? 'Reactivate' : 'Suspend'} onClick={() => act({ action: 'update', id: u.id, status: suspended ? 'active' : 'suspended' }, 'User status updated.', false)}><Icon name={suspended ? 'check' : 'alert'} className="w-4 h-4" /></button>
                     {!self && <button className="admin-icon-btn admin-icon-btn--danger" data-action="delete" title="Delete" onClick={() => { if (window.confirm('Delete this user account?')) act({ action: 'delete', id: u.id }, 'User removed.'); }}><Icon name="trash" className="w-4 h-4" /></button>}
                   </div></td>

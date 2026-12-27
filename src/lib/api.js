@@ -50,8 +50,8 @@ export async function get(url) {
   }
 }
 
-/** POST with CSRF. `fields` may be a plain object or a FormData (for file uploads). */
-export async function post(url, fields = {}) {
+/** Mutate with CSRF. `fields` may be a plain object or a FormData (for file uploads). */
+async function mutate(method, url, fields = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await csrfToken();
     let body;
@@ -61,7 +61,7 @@ export async function post(url, fields = {}) {
     } else {
       body = new URLSearchParams({ ...fields, csrf_token: token });
     }
-    const response = await fetch(url, { method: 'POST', credentials: 'same-origin', body });
+    const response = await fetch(url, { method, credentials: 'same-origin', body });
     const data = await response.json().catch(() => ({}));
     if (response.status === 419 && attempt === 0) {
       resetCsrf();
@@ -76,6 +76,9 @@ export async function post(url, fields = {}) {
   }
   throw new Error('Request failed because its secure token could not be refreshed.');
 }
+
+export const post = (url, fields = {}) => mutate('POST', url, fields);
+export const put = (url, fields = {}) => mutate('PUT', url, fields);
 
 export const trackVisit = (path) => {
   try {

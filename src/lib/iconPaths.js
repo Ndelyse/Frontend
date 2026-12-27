@@ -51,6 +51,8 @@ export const PATHS = {
     dots: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6h.01M12 12h.01M12 18h.01"/>',
     alert: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>',
     upload: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>',
+    camera: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l1.5 2H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9a2 2 0 012-2h3.5L10 5h4z"/><circle cx="12" cy="13" r="3" stroke-width="2"/>',
+    rotate: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v5h5M5.6 16a8 8 0 101.1-9.5L4 12"/>',
     server: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 7h14a1 1 0 001-1V4a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm0 7h14a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm0 7h14a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 5h.01M7 12h.01M7 19h.01"/>',
     pause: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5h3v14H8zM15 5h3v14h-3z"/>',
     bookmark: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 4.75A1.75 1.75 0 017.75 3h8.5A1.75 1.75 0 0118 4.75V21l-6-4-6 4V4.75z"/>',

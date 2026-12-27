@@ -18,7 +18,7 @@ function usePosterVisibility(item, onInvalid) {
 }
 
 /** Standard poster grid card (Movies/Series/New Releases pages, search results). */
-export function GridCard({ item, inlineWatch = false, onInlineWatch, onInvalid }) {
+export function GridCard({ item, inlineWatch = false, onInlineWatch, onInvalid, actionLabel = 'Watch Now' }) {
   const [visible, onPosterError, onPosterLoad] = usePosterVisibility(item, onInvalid);
   const genreName = (item.genre_name || '').trim();
   const href = inlineWatch ? '#' : (item.watch_url || '#');
@@ -38,7 +38,7 @@ export function GridCard({ item, inlineWatch = false, onInlineWatch, onInvalid }
           </div>
           <div className="text-white text-sm font-bold truncate leading-tight mb-1">{item.title}</div>
           <div className="text-gray-300 text-[10px]">{item.year || ''}</div>
-          <span className="card-action card-watch-button mt-2 w-full py-2 font-bold text-[11px] rounded-lg text-center">Watch Now</span>
+          <span className="card-action card-watch-button mt-2 w-full py-2 font-bold text-[11px] rounded-lg text-center">{actionLabel}</span>
         </div>
       </div>
     </Link>

@@ -1,105 +1,36 @@
 import { useEffect, useState } from 'react';
+import { GoogleLogin } from '@react-oauth/google';
 import Icon from '../lib/Icon';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
 import { useAuth } from '../lib/auth';
-import { get } from '../lib/api';
 import usePageMeta, { useBodyClass } from '../lib/usePageMeta';
+import CinematicBackground from '../components/CinematicBackground';
+import { GOOGLE_OAUTH_CONFIGURED } from '../lib/googleOAuth';
 
 const ICON_CLS = 'w-[1.125rem] h-[1.125rem]';
 const ERR_CLS = 'mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200';
 
-function SocialButtons() {
+function SocialButtons({ onGoogleCredential, onGoogleError, disabled = false }) {
   return (
     <div className="auth-social-buttons">
-      {['Google', 'Apple'].map((name) => (
-        <button key={name} type="button" className="auth-social-btn" aria-label={`Continue with ${name}`}>
-          <Icon name={name.toLowerCase()} className="w-4 h-4" />
-          <span>Continue with {name}</span>
+      {GOOGLE_OAUTH_CONFIGURED ? (
+        <div className={`auth-google-login${disabled ? ' is-disabled' : ''}`} aria-disabled={disabled}>
+          <GoogleLogin
+            onSuccess={(response) => response.credential ? onGoogleCredential(response.credential) : onGoogleError()}
+            onError={onGoogleError}
+            text="continue_with"
+            theme="filled_black"
+            shape="pill"
+            size="large"
+            width="200"
+          />
+        </div>
+      ) : (
+        <button type="button" className="auth-social-btn" disabled aria-label="Continue with Google" title="Set VITE_GOOGLE_CLIENT_ID to a valid Google OAuth client ID.">
+          <Icon name="google" className="w-4 h-4" />
+          <span>Continue with Google</span>
         </button>
-      ))}
-    </div>
-  );
-}
-
-function AuthBackground() {
-  const [frames, setFrames] = useState(['', '']);
-  const [activeFrame, setActiveFrame] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer;
-
-    get('/api/catalog?type=trending&media=movie&window=week&limit=12')
-      .then((response) => {
-        const images = [...new Set((response.data?.items || [])
-          .map((item) => item.backdrop_url || item.poster_url)
-          .filter(Boolean))];
-        if (!images.length) {
-          console.warn('No movie images are available for the auth background.');
-          return;
-        }
-
-        setFrames([images[0], '']);
-        if (images.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-        let currentFrame = 0;
-        let imageIndex = 1;
-        let loading = false;
-        let failedImages = 0;
-        let nextImageUrl = '';
-        const preloadNext = () => {
-          if (loading || cancelled) return;
-          loading = true;
-          const image = new window.Image();
-          image.onload = () => {
-            loading = false;
-            if (cancelled) return;
-            failedImages = 0;
-            nextImageUrl = images[imageIndex];
-          };
-          image.onerror = () => {
-            loading = false;
-            if (cancelled) return;
-            failedImages += 1;
-            imageIndex = (imageIndex + 1) % images.length;
-            if (failedImages < images.length - 1) preloadNext();
-            else console.warn('Movie images could not be loaded for the auth background.');
-          };
-          image.src = images[imageIndex];
-        };
-        const rotate = () => {
-          if (!nextImageUrl) return;
-          const nextFrame = 1 - currentFrame;
-          const nextImage = nextImageUrl;
-          nextImageUrl = '';
-          setFrames((current) => {
-            const next = [...current];
-            next[nextFrame] = nextImage;
-            return next;
-          });
-          setActiveFrame(nextFrame);
-          currentFrame = nextFrame;
-          imageIndex = (imageIndex + 1) % images.length;
-          preloadNext();
-        };
-        preloadNext();
-        timer = window.setInterval(rotate, 2000);
-      })
-      .catch((error) => {
-        if (!cancelled) console.warn('Unable to load the movie auth background; using the site image instead.', error);
-      });
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  return (
-    <div className="auth-background-slideshow" aria-hidden="true">
-      {frames.map((url, index) => url && (
-        <img key={index} src={url} alt="" className={index === activeFrame ? 'auth-background-slide is-active' : 'auth-background-slide'} />
-      ))}
+      )}
     </div>
   );
 }
@@ -129,7 +60,7 @@ function useRedirectIfAuthed() {
   const auth = useAuth(); const navigate = useNavigate();
   useEffect(() => {
     if (!auth.loading && auth.authenticated) {
-      navigate(auth.user?.role === 'admin' ? 'admin/dashboard.html' : '/', { replace: true });
+      navigate('/', { replace: true });
     }
   }, [auth.loading, auth.authenticated, auth.user, navigate]);
 }
@@ -149,16 +80,23 @@ export function Login() {
     e.preventDefault(); setError(''); setBusy(true);
     try {
       const res = await auth.login(username.trim(), password, returnUrl);
-      const d = res.data;
-      navigate(d.user.role === 'admin' ? 'admin/dashboard.html' : d.return_url || 'index.html');
+      navigate('index.html');
     } catch (err) { setBusy(false); setError(err.message || 'Incorrect username or password.'); }
   };
+  const continueWithGoogle = async (credential) => {
+    setError(''); setBusy(true);
+    try {
+      const res = await auth.loginWithGoogle(credential, returnUrl);
+      navigate('index.html');
+    } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
+  };
+  const googleError = () => { setBusy(false); setError('Google sign-in could not be completed. Please try again.'); };
 
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <main id="main-content" className="auth-shell auth-layout">
-        <AuthBackground />
+        <CinematicBackground />
         <AuthIntro signup={false} />
         <div className="auth-card-outer auth-login-card-outer">
           <div className="auth-panel-form">
@@ -187,10 +125,10 @@ export function Login() {
                   <label className="auth-checkbox-label"><input type="checkbox" name="remember" className="auth-check" /> Remember me</label>
                   <a href="#" onClick={(e) => e.preventDefault()}>Forgot password?</a>
                 </div>
-                <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Log in <span><Icon name="chevron" className="w-4 h-4" /></span></button>
+                <button type="submit" id="login-submit" className="auth-submit-btn" disabled={busy}>Log in</button>
               </form>
               <div className="auth-divider">or</div>
-              <SocialButtons />
+              <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} disabled={busy} />
               <p className="auth-switch-link">Don't have an account? <Link href="signup.html">Sign up</Link></p>
             </div>
           </div>
@@ -220,12 +158,20 @@ export function Signup() {
     try { setDone(true); await auth.signup(f.username.trim(), f.email.trim(), f.password, f.confirm); }
     catch (err) { setDone(false); setBusy(false); setError(err.message || 'Something went wrong. Please try again.'); }
   };
+  const continueWithGoogle = async (credential) => {
+    setError(''); setBusy(true);
+    try {
+      const res = await auth.loginWithGoogle(credential, '', f.agree);
+      navigate('index.html');
+    } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
+  };
+  const googleError = () => { setBusy(false); setError('Google sign-in could not be completed. Please try again.'); };
 
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <main id="main-content" className="auth-shell auth-layout">
-        <AuthBackground />
+        <CinematicBackground />
         <AuthIntro signup />
         <div className="auth-card-outer auth-signup-card-outer">
           <div className="auth-panel-form">
@@ -264,7 +210,7 @@ export function Signup() {
                     <button type="submit" id="signup-submit" className="auth-submit-btn auth-signup-submit" disabled={busy}>Sign up <span><Icon name="chevron" className="w-4 h-4" /></span></button>
                   </form>
                   <div className="auth-divider">or</div>
-                  <SocialButtons />
+                  <SocialButtons onGoogleCredential={continueWithGoogle} onGoogleError={googleError} disabled={busy} />
                   <p className="auth-switch-link">Already have an account? <Link href="login.html">Log in</Link></p>
                 </div>
               )}

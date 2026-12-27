@@ -7,6 +7,7 @@ import Browse, { MOVIES_CFG, SERIES_CFG, NEW_RELEASES_CFG } from './pages/Browse
 import Chine from './pages/Chine';
 import Agasobanuye from './pages/Agasobanuye';
 import Watch from './pages/Watch';
+import Upcoming from './pages/Upcoming';
 import Profile from './pages/Profile';
 import { Login, Signup } from './pages/AuthPages';
 import Dashboard from './admin/Dashboard';
@@ -19,6 +20,7 @@ const ROUTES = {
   '/movies': () => <Browse cfg={MOVIES_CFG} />,
   '/series': () => <Browse cfg={SERIES_CFG} />,
   '/new-releases': () => <Browse cfg={NEW_RELEASES_CFG} />,
+  '/upcoming': Upcoming,
   '/agasobanuye': Agasobanuye,
   '/chine': Chine, '/watch': Watch, '/login': Login, '/signup': Signup, '/profile': Profile,
   '/admin': Dashboard, '/admin/dashboard': Dashboard, '/admin/movies': Movies, '/admin/categories': Categories,

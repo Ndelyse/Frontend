@@ -11,7 +11,23 @@ const uniq = (list) => { const seen = {}; return list.filter((u) => u && !seen[u
 const isDirectVideo = (url) => /\/uploads\/videos\//i.test(url) || /\.(mp4|webm|m4v|mov)(?:[?#].*)?$/i.test(url);
 const NOTICE_CLS = 'watch-notice mt-4 text-sm text-gray-400 bg-white/5 border border-white/10 rounded-xl px-4 py-3';
 const PROGRESS_KEY = 'cinenova_watch_progress';
+const ITEM_PROGRESS_PREFIX = 'cinenova_progress_';
+const LAST_EP_PREFIX = 'cinenova_last_ep_';
 const progressStorageKey = (userId) => `${PROGRESS_KEY}_user_${userId}`;
+const itemProgressStorageKey = (id, episode) => `${ITEM_PROGRESS_PREFIX}${id}_ep_${episode || 1}`;
+function readLastEpisode(id) {
+  try {
+    const episode = Number.parseInt(localStorage.getItem(`${LAST_EP_PREFIX}${id}`) || '1', 10);
+    return Number.isSafeInteger(episode) && episode > 0 ? episode : 1;
+  } catch (error) {
+    console.warn('Could not read the last watched episode.', error);
+    return 1;
+  }
+}
+function readAutoplayPreference() {
+  try { return localStorage.getItem('cinenova_autoplay_next') !== 'false'; }
+  catch (error) { console.warn('Could not read the autoplay preference.', error); return true; }
+}
 function readProgress(key) {
   try {
     const stored = JSON.parse(localStorage.getItem(key) || '[]');
@@ -39,11 +55,12 @@ const formatCommentDate = (value) => {
  * Shows a loading overlay, and after 9s offers "Try next server". Direct-video errors
  * automatically advance to the next source in the failover chain.
  */
-function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onProgress, resumeAt }) {
+function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onProgress, resumeAt, videoRef, onHud }) {
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
   const onNextRef = useRef(onNext);
   const timeoutRef = useRef(null);
+  const lastTouch = useRef(null);
   onNextRef.current = onNext;
   useEffect(() => {
     setLoading(true); setSlow(false);
@@ -58,6 +75,28 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onP
   const ready = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setLoading(false);
+  };
+  const seekBy = (seconds) => {
+    const video = videoRef?.current;
+    if (!video) return;
+    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + seconds));
+    onHud?.(`${seconds > 0 ? '+' : ''}${seconds}s`);
+  };
+  const handleDoubleClick = (event) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    seekBy(event.clientX - bounds.left >= bounds.width / 2 ? 10 : -10);
+  };
+  const handleTouchEnd = (event) => {
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const side = touch.clientX - bounds.left >= bounds.width / 2 ? 1 : -1;
+    const now = Date.now();
+    if (lastTouch.current && now - lastTouch.current.time < 350 && lastTouch.current.side === side) {
+      event.preventDefault();
+      lastTouch.current = null;
+      seekBy(side * 10);
+    } else lastTouch.current = { time: now, side };
   };
   const direct = isDirectVideo(url);
   return (
@@ -79,11 +118,12 @@ function EmbedPlayer({ url, label, hasAlternative, onNext, onFatal, onEnded, onP
         </div>
       )}
       {direct ? (
-        <video key={url} src={url} title={label || 'Full movie'} controls autoPlay playsInline preload="metadata" className="w-full h-full object-contain bg-black"
+        <video ref={videoRef} key={url} src={url} title={label || 'Full movie'} controls autoPlay playsInline preload="metadata" className="w-full h-full object-contain bg-black"
           onLoadedMetadata={(event) => { if (resumeAt > 0) event.currentTarget.currentTime = resumeAt; ready(); }}
           onTimeUpdate={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration)}
           onPause={(event) => onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration, true)}
           onEnded={(event) => onEnded?.(event.currentTarget.duration)}
+          onDoubleClick={handleDoubleClick} onTouchEnd={handleTouchEnd}
           onError={() => { setLoading(false); if (hasAlternative) onNext(); else onFatal(); }} />
       ) : (
         <iframe key={url} src={url} title={label || 'Full movie'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
@@ -100,9 +140,13 @@ export default function Watch() {
   const id = parseInt(params.get('id') || '0', 10);
   const mediaType = params.get('type') === 'tv' ? 'tv' : 'movie';
   const season = parseInt(params.get('season') || '1', 10);
-  const episode = parseInt(params.get('episode') || '1', 10);
+  const explicitEpisode = params.has('ep') || params.has('episode');
+  const episodeParam = params.get('ep') || params.get('episode');
+  const episode = episodeParam ? Math.max(1, parseInt(episodeParam, 10) || 1) : readLastEpisode(id);
 
   const [data, setData] = useState(null);
+  const [dubbedRecommendations, setDubbedRecommendations] = useState([]);
+  const [dubbedRecommendationsStatus, setDubbedRecommendationsStatus] = useState('idle');
   const [selectedSeason, setSelectedSeason] = useState(season);
   const [popular, setPopular] = useState(null);
   const [tab, setTab] = useState('description');
@@ -114,13 +158,46 @@ export default function Watch() {
   const [notice, setNotice] = useState('');
   const [caption, setCaption] = useState({ title: '', overview: '' });
   const [endPrompt, setEndPrompt] = useState(null);
+  const [hud, setHud] = useState('');
   const scrollBody = useRef(null);
+  const videoRef = useRef(null);
+  const hudTimeout = useRef(null);
   const loadedTitleKey = useRef('');
   const pendingNextSeason = useRef(null);
   const lastProgressSavedAt = useRef(0);
   const [resumeAt, setResumeAt] = useState(0);
+  const [autoPlayNext, setAutoPlayNext] = useState(readAutoplayPreference);
 
   usePageMeta(data ? `${data.title} — CineNova` : 'Watch — CineNova');
+
+  useEffect(() => {
+    if (!data?.is_agasobanuye) {
+      setDubbedRecommendations([]);
+      setDubbedRecommendationsStatus('idle');
+      return undefined;
+    }
+    let active = true;
+    setDubbedRecommendations([]);
+    setDubbedRecommendationsStatus('loading');
+    get('/api/catalog?type=agasobanuye')
+      .then((response) => {
+        if (!active) return;
+        const items = (response.data?.rows || []).flatMap((row) => row.items || []);
+        setDubbedRecommendations(items.filter((item) => (
+          item.is_agasobanuye === true
+          && item.media_type === mediaType
+          && String(item.id) !== String(data.id)
+          && item.watch_url
+        )));
+        setDubbedRecommendationsStatus('ready');
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error('Could not load dubbed recommendations:', error);
+        setDubbedRecommendationsStatus('error');
+      });
+    return () => { active = false; };
+  }, [data?.id, data?.is_agasobanuye, mediaType]);
 
   // Popular Movies sidebar (independent of the current title)
   useEffect(() => {
@@ -139,6 +216,43 @@ export default function Watch() {
     setCaption({ title: label || 'Now Playing', overview: 'Now playing' });
   }, []);
 
+  const showHud = useCallback((message) => {
+    setHud(message);
+    window.clearTimeout(hudTimeout.current);
+    hudTimeout.current = window.setTimeout(() => setHud(''), 1100);
+  }, []);
+  useEffect(() => () => window.clearTimeout(hudTimeout.current), []);
+
+  useEffect(() => {
+    if (mode !== 'embed' || !embed || !isDirectVideo(current)) return undefined;
+    const onKeyDown = (event) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))) return;
+      const video = videoRef.current;
+      if (!video) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const amount = event.key === 'ArrowLeft' ? -10 : 10;
+        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + amount));
+        showHud(`${amount > 0 ? '+' : ''}${amount}s`);
+      } else if (event.key === ' ' || event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const willPlay = video.paused;
+        if (willPlay) video.play().catch((error) => console.warn('Could not resume video playback:', error));
+        else video.pause();
+        showHud(willPlay ? 'Playing' : 'Paused');
+      } else if (event.key.toLowerCase() === 'm') {
+        video.muted = !video.muted;
+        showHud(video.muted ? 'Muted' : 'Sound on');
+      } else if (event.key.toLowerCase() === 'f') {
+        if (document.fullscreenElement) document.exitFullscreen().catch((error) => console.warn('Could not exit fullscreen:', error));
+        else video.requestFullscreen?.().catch((error) => console.warn('Could not enter fullscreen:', error));
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [embed?.chain?.[embed.index], embed, mode, showHud]);
+
   // Load the title and season episodes; start with the trailer when one is available.
   useEffect(() => {
     if (!id) return undefined;
@@ -151,11 +265,12 @@ export default function Watch() {
       setSelectedSeason(requestSeason);
       setData(null); setMode('poster'); setEmbed(null); setActiveControl(null); setActiveItem(0); setNotice(''); setTab('description'); setCaption({ title: '', overview: '' }); setEndPrompt(null);
     }
-    get(`/api/watch?id=${id}&type=${mediaType}&season=${requestSeason}&episode=${episode}`).then((res) => {
+    get(`/api/watch?id=${id}&type=${mediaType}&season=${requestSeason}&ep=${episode}`).then((res) => {
       if (cancelled || !res.success) return;
       const d = res.data;
       setData(d);
-      setActiveItem(0);
+      const requestedEpisodeIndex = d.episode_items?.findIndex((item) => item.kind === 'episode' && Number(item.episode_number) === episode) ?? -1;
+      setActiveItem(requestedEpisodeIndex >= 0 ? requestedEpisodeIndex : 0);
       if (pendingNextSeason.current === requestSeason) {
         pendingNextSeason.current = null;
         const firstEpisode = (d.episode_items || []).find((item) => item.kind === 'episode');
@@ -166,7 +281,12 @@ export default function Watch() {
         }
       }
       if (isNewTitle) {
-        if (d.trailer_key) {
+        const requestedEpisode = requestedEpisodeIndex >= 0 ? d.episode_items[requestedEpisodeIndex] : null;
+        if (mediaType === 'tv' && explicitEpisode && requestedEpisode?.watch_url) {
+          setActiveControl(null);
+          playEmbed(requestedEpisode.watch_url, `Episode ${requestedEpisode.episode_number}: ${requestedEpisode.name}`, requestedEpisode.fallback_watch_url || '');
+          setCaption({ title: `Episode ${requestedEpisode.episode_number}: ${requestedEpisode.name}`, overview: requestedEpisode.overview || '' });
+        } else if (d.trailer_key) {
           setMode('trailer');
           setActiveControl('trailer');
           setNotice('');
@@ -182,7 +302,7 @@ export default function Watch() {
       if (!cancelled) console.error('Watch title failed to load:', error);
     });
     return () => { cancelled = true; };
-  }, [id, mediaType, season, episode, selectedSeason, playEmbed]);
+  }, [id, mediaType, season, episode, explicitEpisode, selectedSeason, playEmbed]);
 
   useEffect(() => { if (scrollBody.current) scrollBody.current.scrollTop = 0; }, [tab]);
   useEffect(() => {
@@ -200,7 +320,7 @@ export default function Watch() {
   const activeEmbedItem = first && (first.kind === 'embed' || first.kind === 'movie_part') ? items[activeItem] : null;
   const downloadUrl = (activeEmbedItem && activeEmbedItem.download_url) || (data && data.download_url) || '';
   const seasons = useMemo(() => {
-    if (mediaType !== 'tv' || !data) return [];
+    if (mediaType !== 'tv' || !data || data.is_agasobanuye) return [];
     const listed = (data.seasons || []).filter((item) => item.season_number > 0);
     if (listed.length) return listed;
     return Array.from({ length: Number(data.number_of_seasons) || 0 }, (_, i) => ({ season_number: i + 1, name: `Season ${i + 1}` }));
@@ -210,8 +330,11 @@ export default function Watch() {
     ? Number((items[activeItem] && items[activeItem].episode_number) || episode)
     : 0;
   const currentSeasonNumber = mediaType === 'tv' ? selectedSeason : 0;
+  const recommendations = useMemo(() => (
+    data?.is_agasobanuye ? dubbedRecommendations : (data?.similar || [])
+  ), [data?.is_agasobanuye, data?.similar, dubbedRecommendations]);
   const currentWatchUrl = `watch.html?id=${encodeURIComponent(id)}&type=${mediaType}`
-    + (mediaType === 'tv' ? `&season=${currentSeasonNumber}&episode=${activeEpisodeNumber}` : '');
+    + (mediaType === 'tv' ? `&season=${currentSeasonNumber}&ep=${activeEpisodeNumber}` : '');
   const currentProgressKey = auth.authenticated && auth.user ? progressStorageKey(auth.user.id) : PROGRESS_KEY;
 
   const savePlaybackProgress = useCallback((position, duration, force = false) => {
@@ -235,6 +358,14 @@ export default function Watch() {
       : [record, ...existing.filter((item) => !matches(item))].slice(0, 100);
     try { localStorage.setItem(currentProgressKey, JSON.stringify(next)); }
     catch (error) { console.warn('Could not save playback progress on this device.', error); }
+    try {
+      const itemKey = itemProgressStorageKey(id, activeEpisodeNumber);
+      if (completed) localStorage.removeItem(itemKey);
+      else localStorage.setItem(itemKey, JSON.stringify(record));
+      if (mediaType === 'tv' && activeEpisodeNumber > 0) {
+        localStorage.setItem(`${LAST_EP_PREFIX}${id}`, String(activeEpisodeNumber));
+      }
+    } catch (error) { console.warn('Could not save item playback progress on this device.', error); }
     if (!auth.authenticated) return;
     const request = completed
       ? post('/api/watch-progress', {
@@ -295,7 +426,8 @@ export default function Watch() {
     if (url) {
       setActiveControl('full');
       setNotice(''); setActiveItem(selectedPartIndex);
-      playEmbed(url, mediaType === 'movie' ? (f?.label || 'Full Movie') : `Episode ${f?.episode_number || episode}`, f?.fallback_watch_url || f?.fallback_url || '');
+      const fallback = f?.fallback_watch_url || f?.fallback_url || (!f ? data?.vidsrc_urls?.[1] : '');
+      playEmbed(url, mediaType === 'movie' ? (f?.label || 'Full Movie') : `Episode ${f?.episode_number || episode}`, fallback);
     } else setNotice('full-movie-notice');
   };
   const download = () => {
@@ -316,10 +448,31 @@ export default function Watch() {
     setEndPrompt(null);
     setActiveControl(null);
     setActiveItem(i);
+    setResumeAt(0);
+    lastProgressSavedAt.current = 0;
+    try { localStorage.setItem(`${LAST_EP_PREFIX}${id}`, String(ep.episode_number)); }
+    catch (error) { console.warn('Could not save the last watched episode.', error); }
+    navigate(`watch.html?id=${encodeURIComponent(id)}&type=tv&season=${selectedSeason}&ep=${ep.episode_number}`, { replace: true });
     const title = `Episode ${ep.episode_number}: ${ep.name}`;
     if (ep.watch_url) playEmbed(ep.watch_url, title || 'Episode', ep.fallback_watch_url || '');
     else if (ep.still_url || data.player_image) { setStill(ep.still_url || data.player_image); setMode('still'); }
     setCaption({ title, overview: ep.overview || '' });
+  };
+
+  const shareTitle = async () => {
+    if (!data) return;
+    const url = new URL(currentWatchUrl, window.location.origin).toString();
+    try {
+      if (navigator.share) await navigator.share({ title: data.title, text: `Watch ${data.title} on CineNova`, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        auth.notify('Watch link copied.');
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      console.error('Could not share this title:', error);
+      auth.notify('Could not share this title.', 'error');
+    }
   };
 
   const handlePlaybackEnded = (duration) => {
@@ -332,6 +485,10 @@ export default function Watch() {
     if (mediaType === 'tv') {
       const nextEpisode = items[activeItem + 1];
       if (nextEpisode && nextEpisode.kind === 'episode') {
+        if (autoPlayNext) {
+          clickEpisode(nextEpisode, activeItem + 1);
+          return;
+        }
         const title = `Episode ${nextEpisode.episode_number}: ${nextEpisode.name}`;
         setEndPrompt({
           ...base, heading: 'Continue the series?', kicker: 'NEXT EPISODE', title,
@@ -356,7 +513,7 @@ export default function Watch() {
       }
     }
 
-    const recommended = (data?.similar || []).find((item) => item.watch_url && item.media_type === mediaType);
+    const recommended = recommendations.find((item) => item.watch_url && item.media_type === mediaType);
     if (recommended) {
       const label = mediaType === 'tv' ? 'Series' : 'Movie';
       setEndPrompt({
@@ -499,7 +656,7 @@ export default function Watch() {
   const panel = (name) => 'watch-tab-panel' + (tab === name ? '' : ' hidden');
 
   return (
-    <PageShell activePage={mediaType === 'tv' ? 'series' : 'movies'} mediaType={mediaType} hideHeaderSearch mainClass="watch-page">
+    <PageShell bodyClass="cinematic-page watch-cinematic" activePage={mediaType === 'tv' ? 'series' : 'movies'} mediaType={mediaType} hideHeaderSearch mainClass="watch-page">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-16">
         {!id ? <div className="text-center text-gray-400 py-20">Title not found.</div> : (
           <>
@@ -552,8 +709,9 @@ export default function Watch() {
                     </>
                   )}
                   {mode === 'embed' && embed && (
-                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={(duration) => { savePlaybackProgress(duration, duration, true); handlePlaybackEnded(duration); }} onProgress={savePlaybackProgress} resumeAt={resumeAt} />
+                    <EmbedPlayer key={embed.nonce} url={current} label={embed.label} hasAlternative={embed.chain.some((_, index) => !embed.attempted.includes(index))} onNext={goNext} onFatal={() => setNotice('download-notice')} onEnded={(duration) => { savePlaybackProgress(duration, duration, true); handlePlaybackEnded(duration); }} onProgress={savePlaybackProgress} resumeAt={resumeAt} videoRef={videoRef} onHud={showHud} />
                   )}
+                  {mode === 'embed' && hud && <div className="watch-player-hud" aria-live="polite">{hud}</div>}
                   {mode === 'trailer' && data && (
                     <iframe src={`https://www.youtube.com/embed/${encodeURIComponent(data.trailer_key)}?autoplay=1&rel=0&playsinline=1`} title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="eager" />
                   )}
@@ -593,6 +751,7 @@ export default function Watch() {
                   )}
                   <button type="button" aria-pressed={activeControl === 'trailer'} onClick={playTrailer} className={'watch-control-button px-6 py-3 rounded-full text-sm font-semibold flex items-center gap-2' + (activeControl === 'trailer' ? ' is-active' : '')} id="btn-trailer"><Icon name="play" className="w-4 h-4" /> Watch Trailer</button>
                   <button type="button" aria-pressed={activeControl === 'full'} onClick={watchFull} className={'watch-control-button px-6 py-3 rounded-full text-sm font-semibold flex items-center gap-2' + (activeControl === 'full' ? ' is-active' : '')} id="btn-watch-full"><Icon name="film" className="w-4 h-4" /> {data && data.watch_full_label}</button>
+                  <button type="button" onClick={shareTitle} disabled={!data} className="btn-ghost px-6 py-3 rounded-full text-sm font-semibold flex items-center gap-2" aria-label="Share this title"><Icon name="copy" className="w-4 h-4" /> Share</button>
                   <button type="button" onClick={download} disabled={!downloadUrl} title={downloadUrl ? 'Download this video' : ''} aria-hidden={downloadUrl ? 'false' : 'true'}
                     className={'btn-ghost px-6 py-3 rounded-full text-sm font-semibold flex items-center gap-2' + (downloadUrl ? '' : ' hidden')} id="btn-download"><Icon name="download" className="w-4 h-4" /> Download</button>
                 </div>
@@ -625,7 +784,20 @@ export default function Watch() {
                     </div>
                   </div>
                 )}
-                <h2 id="switcher-heading" className="text-xs font-bold uppercase tracking-wide text-white/80 mb-4">{data && data.switcher_heading}</h2>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 id="switcher-heading" className="text-xs font-bold uppercase tracking-wide text-white/80">{data && data.switcher_heading}</h2>
+                  {mediaType === 'tv' && (
+                    <label className="flex items-center gap-2 text-[11px] text-gray-400">
+                      <input type="checkbox" checked={autoPlayNext} onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setAutoPlayNext(enabled);
+                        try { localStorage.setItem('cinenova_autoplay_next', String(enabled)); }
+                        catch (error) { console.warn('Could not save the autoplay preference.', error); }
+                      }} />
+                      Autoplay next episode
+                    </label>
+                  )}
+                </div>
                 <div id="switcher-list" className="flex flex-col gap-1 max-h-[440px] overflow-y-auto hide-scrollbar pr-1">
                   {data && !items.length && (
                     <div className="episode-item is-active cursor-default">
@@ -754,9 +926,16 @@ export default function Watch() {
                 <span className="section-icon"><Icon name={mediaType === 'tv' ? 'tv' : 'film'} className="w-4 h-4" /></span>
                 <span id="recommended-heading">Recommended{data ? ' ' + data.browse_label : ''}</span>
               </h2>
-              <p id="recommended-sub" className="text-sm text-gray-400 mt-2 mb-6">{data ? `Titles with similar story, genre, and familiar cast members from ${data.title}.` : ''}</p>
+              <p id="recommended-sub" className="text-sm text-gray-400 mt-2 mb-6">{data
+                ? data.is_agasobanuye
+                  ? `More dubbed ${mediaType === 'tv' ? 'series' : 'movies'} from the CineNova catalog.`
+                  : `Titles with similar story, genre, and familiar cast members from ${data.title}.`
+                : ''}</p>
               <div id="similar-grid" className="watch-recommendations-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
-                {data && (data.similar || []).map((item) => <GridCard key={item.media_type + item.id} item={item} />)}
+                {data?.is_agasobanuye && dubbedRecommendationsStatus === 'loading' && <p className="col-span-full py-6 text-sm text-gray-400">Loading dubbed recommendations…</p>}
+                {data?.is_agasobanuye && dubbedRecommendationsStatus === 'error' && <p className="col-span-full py-6 text-sm text-red-300" role="alert">Dubbed recommendations could not be loaded.</p>}
+                {data?.is_agasobanuye && dubbedRecommendationsStatus === 'ready' && !recommendations.length && <p className="col-span-full py-6 text-sm text-gray-400">No other dubbed titles are available yet.</p>}
+                {data && recommendations.map((item) => <GridCard key={item.media_type + item.id} item={item} />)}
               </div>
             </section>
           </>

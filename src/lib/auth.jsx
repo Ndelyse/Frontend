@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { get, post, resetCsrf } from './api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { get, post, put, resetCsrf } from './api';
 import { toRoute, useNavigate, useRouter } from './router';
 
 const AuthCtx = createContext(null);
@@ -7,6 +7,8 @@ const GUEST = { loading: false, authenticated: false, user: null };
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ loading: true, authenticated: false, user: null });
+  const [notice, setNotice] = useState(null);
+  const noticeTimer = useRef(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -17,17 +19,38 @@ export function AuthProvider({ children }) {
     } catch { setState(GUEST); return GUEST; }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+
+  const notify = useCallback((message, type = 'success') => {
+    setNotice({ message, type });
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 4000);
+  }, []);
+  const announceSignIn = useCallback((user) => {
+    const name = user?.name || user?.username || 'there';
+    notify(`Welcome back, ${name}!`);
+  }, [notify]);
 
   const api = useMemo(() => ({
     ...state,
+    notice,
+    notify,
     refresh,
     async login(username, password, returnUrl) {
       const res = await post('/api/auth', { action: 'login', username, password, return_url: returnUrl || '' });
-      await refresh(); return res;
+      await refresh();
+      announceSignIn(res.data.user);
+      return res;
     },
     async signup(username, email, password, confirm) {
       const res = await post('/api/auth', { action: 'signup', username, email, password, confirm_password: confirm });
       await refresh(); return res;
+    },
+    async loginWithGoogle(credential, returnUrl = '', acceptTerms = false) {
+      const res = await post('/api/auth/google', { credential, return_url: returnUrl, accept_terms: acceptTerms });
+      await refresh();
+      announceSignIn(res.data.user);
+      return res;
     },
     async logout() {
       const res = await post('/api/auth', { action: 'logout' });
@@ -37,9 +60,19 @@ export function AuthProvider({ children }) {
       const res = await post('/api/auth', { action: 'update_profile', ...fields });
       await refresh(); return res;
     },
-  }), [state, refresh]);
+    async saveAccountProfile(fields) {
+      const res = await put('/api/auth/profile', fields);
+      if (res.data?.user) setState({ loading: false, authenticated: true, user: res.data.user });
+      return res;
+    },
+  }), [state, notice, notify, refresh, announceSignIn]);
 
-  return <AuthCtx.Provider value={api}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider value={api}>
+      {children}
+      {notice && <div className={`auth-success-toast${notice.type === 'error' ? ' is-error' : ''}`} role={notice.type === 'error' ? 'alert' : 'status'} aria-live="polite">{notice.message}</div>}
+    </AuthCtx.Provider>
+  );
 }
 export const useAuth = () => useContext(AuthCtx);
 

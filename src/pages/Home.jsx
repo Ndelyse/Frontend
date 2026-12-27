@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PageShell from '../components/PageShell';
+import CinematicBackground from '../components/CinematicBackground';
+import AccountMenu from '../components/AccountMenu';
 import Icon from '../lib/Icon';
 import { Link } from '../lib/router';
 import { get, post } from '../lib/api';
@@ -186,6 +188,8 @@ export default function Home() {
   usePageMeta('CineNova — Stream the Future of Entertainment', 'CineNova is a premium streaming destination for movies and series — trending titles, curated picks, and a library that keeps growing.');
   const [movies, setMovies] = useState([]);
   const [series, setSeries] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
+  const [upcomingState, setUpcomingState] = useState('loading');
   const [catalogState, setCatalogState] = useState({ movies: 'loading', series: 'loading', movieError: '', seriesError: '' });
   const [openFaq, setOpenFaq] = useState(-1);
   const [savedItems, setSavedItems] = useState(() => readList(WATCHLIST_KEY, 'watchlist'));
@@ -258,15 +262,20 @@ export default function Home() {
     }).catch((error) => {
       if (!cancelled) setCatalogState((state) => ({ ...state, series: 'error', seriesError: error.message || 'TV shows could not be loaded.' }));
     });
+    get('/api/catalog?type=upcoming&limit=12').then((response) => {
+      if (cancelled) return;
+      setUpcoming(((response.data && response.data.items) || []).filter(isModernCatalogItem));
+      setUpcomingState('ready');
+    }).catch((error) => {
+      if (cancelled) return;
+      console.error('Upcoming movies failed to load:', error);
+      setUpcomingState('error');
+    });
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
-  const welcomeWallItems = Array.from({ length: Math.max(movies.length, series.length) }, (_, index) => [movies[index], series[index]])
-    .flat()
-    .filter(Boolean)
-    .slice(0, 12);
   const showcaseItems = [series[0], movies[2] || movies[0], series[2] || series[1], movies[5] || movies[1], ...series, ...movies]
     .filter(Boolean)
     .filter((item, index, items) => items.findIndex((candidate) => `${candidate.media_type}:${candidate.id}` === `${item.media_type}:${item.id}`) === index)
@@ -308,18 +317,10 @@ export default function Home() {
   return (
     <PageShell bodyClass="no-sidebar cinematic-page home-glass" sidebar={false}>
       <section className="home-welcome-hero" id="hero" aria-label="Welcome to CineNova">
-        <div className="home-welcome-wall" aria-hidden="true">
-          <div className="home-welcome-poster-row home-welcome-poster-row--top">
-            {welcomeWallItems.map((item, index) => <img key={`top-${item.media_type}-${item.id}-${index}`} src={item.poster_url || ''} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} onLoad={(event) => { if (!isPosterResolutionSufficient(event.currentTarget)) event.currentTarget.style.visibility = 'hidden'; }} loading="lazy" decoding="async" />)}
-          </div>
-          <div className="home-welcome-poster-row home-welcome-poster-row--bottom">
-            {[...welcomeWallItems].reverse().map((item, index) => <img key={`bottom-${item.media_type}-${item.id}-${index}`} src={item.poster_url || ''} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} onLoad={(event) => { if (!isPosterResolutionSufficient(event.currentTarget)) event.currentTarget.style.visibility = 'hidden'; }} loading="lazy" decoding="async" />)}
-          </div>
-        </div>
-        <div className="home-welcome-scrim" aria-hidden="true"></div>
+        <CinematicBackground />
         <div className="home-welcome-topbar">
           <Link href="index.html" className="home-welcome-logo" aria-label="CineNova home"><img src="/images/logo.png" alt="" width="44" height="44" /></Link>
-          <Link href="signup.html" className="home-welcome-signup">Sign Up</Link>
+          <AccountMenu className="home-welcome-account" guestLinks />
         </div>
         <div className="home-welcome-content">
           <img className="home-welcome-mark" src="/images/logo.png" alt="" width="54" height="54" />
@@ -327,7 +328,7 @@ export default function Home() {
           <p className="home-welcome-lead hero-description-clamp">Welcome to CineNova — enjoy trending movies and TV shows.</p>
           <p className="home-welcome-subtitle">Great stories. One premium streaming experience.</p>
           <Link href={continueItem?.watch_url || 'movies.html'} className="home-welcome-continue"><Icon name="play" className="w-3.5 h-3.5" />Continue Watching</Link>
-          <p className="home-welcome-new">New to CineNova? <Link href="signup.html">Sign up free</Link></p>
+          {!auth.authenticated && <p className="home-welcome-new">New to CineNova? <Link href="signup.html">Sign up free</Link></p>}
           <a className="home-welcome-down" href="#trending" aria-label="Browse trending titles"><Icon name="chevron-down" className="w-5 h-5" /></a>
         </div>
       </section>
@@ -349,6 +350,26 @@ export default function Home() {
               : movies.length
                 ? <Carousel id="track-trending-movies" speed={0.45} items={movies} savedIds={savedItems.filter((item) => (item.media_type || 'movie') === 'movie').map((item) => `movie:${item.id}`)} onToggleSave={toggleWatchlist} mediaType="movie" />
                 : <p className="home-catalog-message" role="status">No trending movies are available right now.</p>}
+        </div>
+      </section>
+
+      <section className="py-12 home-content-section" id="upcoming" aria-label="Upcoming movies">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="home-eyebrow"><span></span> On the horizon</p>
+              <h2 className="flex items-center gap-3 text-2xl font-bold text-white sm:text-3xl"><span className="section-icon"><Icon name="film" className="w-4 h-4" /></span> Coming soon</h2>
+              <p className="mt-1 text-sm text-gray-400">Movies to look forward to</p>
+            </div>
+            <Link href="/upcoming" className="home-browse-link">View all upcoming <Icon name="chevron" className="w-4 h-4" /></Link>
+          </div>
+          {upcomingState === 'loading'
+            ? <p className="home-catalog-message" role="status">Finding upcoming movies…</p>
+            : upcomingState === 'error'
+              ? <p className="home-catalog-message" role="alert">Upcoming movies could not be loaded.</p>
+              : upcoming.length
+                ? <Carousel id="track-upcoming-movies" speed={0.35} items={upcoming} savedIds={savedItems.filter((item) => (item.media_type || 'movie') === 'movie').map((item) => `movie:${item.id}`)} onToggleSave={toggleWatchlist} mediaType="movie" />
+                : <p className="home-catalog-message" role="status">No upcoming movies are available right now.</p>}
         </div>
       </section>
 

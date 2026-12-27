@@ -4,6 +4,7 @@ import Icon from '../lib/Icon';
 import { Link, useNavigate } from '../lib/router';
 import { useAuth, useRequireAuth } from '../lib/auth';
 import usePageMeta from '../lib/usePageMeta';
+import UserAvatar from '../components/UserAvatar';
 
 export default function Profile() {
   usePageMeta('My Profile — CineNova');
@@ -32,7 +33,7 @@ export default function Profile() {
       {!user ? <div id="profile-loading" className="text-center text-gray-500 py-16">Loading your profile…</div> : (
         <div id="profile-content">
           <div className="flex items-center gap-4 mb-8">
-            <div id="profile-avatar" className="w-16 h-16 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 flex items-center justify-center text-2xl font-extrabold text-white uppercase flex-shrink-0">{user.username.charAt(0).toUpperCase()}</div>
+            <UserAvatar id="profile-avatar" user={user} size={64} className="text-2xl" />
             <div className="min-w-0">
               <h1 id="profile-username" className="text-2xl font-extrabold text-white truncate">{user.username}</h1>
               <p className="text-sm text-gray-400" id="profile-meta">{(user.plan || 'Free') + ' plan' + (user.role === 'admin' ? ' · Administrator' : '') + ' · Joined ' + (user.joined || '—')}</p>

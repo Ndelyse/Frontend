@@ -3,7 +3,32 @@ import AdminLayout, { useFlash } from './AdminLayout';
 import Icon from '../lib/Icon';
 import { get, post } from '../lib/api';
 
-const EMPTY = { slug: '', title: '', media_type: 'movie', source: 'tmdb', tmdb_id: '', genre: '', country: '', year: '', rating: '', description: '', poster_url: '', use_vidsrc: false, episodes_text: '', video_label: 'Full Movie' };
+const EMPTY = { slug: '', title: '', media_type: 'movie', source: 'tmdb', tmdb_id: '', genre: '', country: '', year: '', rating: '', description: '', poster_url: '', use_vidsrc: false, episodes_text: '', video_label: 'Full Movie', is_agasobanuye: false, interpreter: '', agasobanuye_video_url: '', agasobanuye_episodes: [] };
+const INTERPRETERS = ['Rocky', 'Sankara', 'Junior Giti', 'Gahenda', 'PK'];
+const convertVideoUrl = (value) => {
+  const original = String(value || '').trim();
+  if (!original) return { url: '', converted: false };
+  try {
+    const parsed = new URL(original);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    let videoId = '';
+    if (host === 'drive.google.com') {
+      videoId = /\/file\/d\/([a-zA-Z0-9_-]+)/.exec(parsed.pathname)?.[1] || parsed.searchParams.get('id') || '';
+      if (videoId) return { url: `https://drive.google.com/file/d/${videoId}/preview`, converted: true };
+    }
+    if (host === 'youtu.be') videoId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      videoId = parsed.searchParams.get('v') || /^\/(?:embed|shorts|live)\/([^/?]+)/.exec(parsed.pathname)?.[1] || '';
+    }
+    if (/^[\w-]{11}$/.test(videoId)) {
+      const url = `https://www.youtube.com/embed/${videoId}`;
+      return { url, converted: url !== original };
+    }
+  } catch { /* retain direct or provider-specific URLs that are not standard share links */ }
+  return { url: original, converted: false };
+};
+const isDirectPreview = (url) => /(?:\.mp4|\.webm|\.m4v|\.mov|\.m3u8)(?:[?#].*)?$/i.test(url)
+  || /\/uploads\/videos\//i.test(url);
 
 function MoviesInner() {
   const flash = useFlash();
@@ -15,6 +40,11 @@ function MoviesInner() {
   const [form, setForm] = useState(EMPTY);
   const posterFile = useRef(null);
   const videoFile = useRef(null);
+  const episodeFiles = useRef({});
+  const [convertedEpisode, setConvertedEpisode] = useState(false);
+  const [convertedMovie, setConvertedMovie] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [previewStatus, setPreviewStatus] = useState('');
 
   const load = useCallback(() => get('/api/admin/movies').then((r) => setMovies((r.data && r.data.movies) || [])).catch(() => {}), []);
   useEffect(() => {
@@ -26,9 +56,57 @@ function MoviesInner() {
 
   const rows = movies.filter((m) => m.title.toLowerCase().includes(q.toLowerCase()));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const updateDubbedEpisode = (index, field, value, converted = false) => {
+    setForm((current) => ({
+      ...current,
+      agasobanuye_episodes: current.agasobanuye_episodes.map((episode, i) => (
+        i === index ? { ...episode, [field]: value, converted: field === 'video_url' && converted } : episode
+      )),
+    }));
+  };
+  const addDubbedEpisode = () => setForm((current) => {
+    const nextNumber = Math.max(0, ...current.agasobanuye_episodes.map((episode) => Number(episode.episode_number) || 0)) + 1;
+    return { ...current, agasobanuye_episodes: [...current.agasobanuye_episodes, { episode_number: nextNumber, title: `Agace ka ${nextNumber}`, video_url: '' }] };
+  });
+  const removeDubbedEpisode = (index) => {
+    delete episodeFiles.current[index];
+    setForm((current) => ({ ...current, agasobanuye_episodes: current.agasobanuye_episodes.filter((_, i) => i !== index) }));
+  };
+  const moveDubbedEpisode = (index, direction) => setForm((current) => {
+    const next = [...current.agasobanuye_episodes];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return current;
+    [next[index], next[target]] = [next[target], next[index]];
+    return { ...current, agasobanuye_episodes: next };
+  });
+  const openPreview = (key, url) => {
+    const source = String(url || '').trim();
+    if (!source) return;
+    setPreview({ key, url: source });
+    setPreviewStatus('Checking stream…');
+  };
+  const renderPreview = (key) => {
+    if (!preview || preview.key !== key) return null;
+    return (
+      <div className="mt-3 rounded-xl border border-white/10 bg-black/50 p-3">
+        <p className="mb-2 text-xs font-semibold text-orange-300" role="status">{previewStatus}</p>
+        {isDirectPreview(preview.url)
+          ? <video key={preview.url} className="max-h-64 w-full rounded-lg bg-black" src={preview.url} controls preload="metadata"
+            onCanPlay={() => setPreviewStatus('Stream Ready')} onError={() => setPreviewStatus('This video stream could not be played in the preview.')} />
+          : <iframe key={preview.url} className="aspect-video w-full rounded-lg bg-black" src={preview.url} title="Video preview"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+            onLoad={() => setPreviewStatus('Preview loaded. Playback may depend on the video provider.')} />}
+      </div>
+    );
+  };
 
   const openModal = (slug) => {
     setForm({ ...EMPTY, slug: slug || '' });
+    episodeFiles.current = {};
+    setConvertedMovie(false);
+    setConvertedEpisode(false);
+    setPreview(null);
+    setPreviewStatus('');
     if (posterFile.current) posterFile.current.value = '';
     if (videoFile.current) videoFile.current.value = '';
     setModal(true);
@@ -37,7 +115,12 @@ function MoviesInner() {
         const m = res.data.movie;
         setForm({ slug, title: m.title || '', media_type: m.media_type || 'movie', source: m.source || 'tmdb', tmdb_id: m.tmdb_id || '', genre: m.genre || '',
           country: m.country || '', year: m.year || '', rating: m.rating || '', description: m.description || '', poster_url: m.poster_url || '',
-          use_vidsrc: !!m.use_vidsrc, episodes_text: m.episodes_text || '', video_label: 'Full Movie' });
+          use_vidsrc: !!m.use_vidsrc, episodes_text: m.episodes_text || '', video_label: 'Full Movie',
+          is_agasobanuye: m.is_agasobanuye !== false && !!(Object.keys(m.episodes || {}).length || m.agasobanuye_episodes?.length),
+          interpreter: m.interpreter || '',
+          agasobanuye_video_url: m.agasobanuye_video_url || Object.values(m.episodes || {})[0] || '',
+          agasobanuye_episodes: m.agasobanuye_episodes || [],
+        });
       }).catch(() => {});
     }
   };
@@ -57,10 +140,18 @@ function MoviesInner() {
     if (form.slug) fd.append('slug', form.slug);
     ['title', 'media_type', 'source', 'tmdb_id', 'genre', 'country', 'year', 'rating', 'description', 'poster_url'].forEach((k) => fd.append(k, form[k]));
     if (form.use_vidsrc) fd.append('use_vidsrc', '1');
+    fd.append('is_agasobanuye', form.is_agasobanuye ? '1' : '0');
+    fd.append('interpreter', form.interpreter || '');
+    fd.append('agasobanuye_video_url', form.agasobanuye_video_url || '');
+    fd.append('agasobanuye_episodes', JSON.stringify(form.agasobanuye_episodes.map(({ episode_number, title, video_url }) => ({ episode_number, title, video_url }))));
     fd.append('episodes_text', form.episodes_text);
     fd.append('video_label', form.video_label);
     if (posterFile.current && posterFile.current.files[0]) fd.append('poster_file', posterFile.current.files[0]);
     if (videoFile.current && videoFile.current.files[0]) fd.append('video_file', videoFile.current.files[0]);
+    form.agasobanuye_episodes.forEach((episode, index) => {
+      const file = episodeFiles.current[index]?.files?.[0];
+      if (file) fd.append(`episode_file_${index}`, file);
+    });
     post('/api/admin/movies', fd).then(() => { setModal(false); flash('success', 'Title saved.'); load(); }).catch((err) => flash('error', err.message));
   };
 
@@ -123,13 +214,94 @@ function MoviesInner() {
               <div className="admin-field"><label className="admin-label">Poster URL</label><input type="text" name="poster_url" className="admin-input" placeholder="https://…" value={form.poster_url} onChange={set('poster_url')} /></div>
               <div className="admin-field"><label className="admin-label">Or upload poster</label><input type="file" ref={posterFile} className="admin-input" accept="image/*" /></div>
             </div>
-            <div className="admin-field"><label className="flex items-center gap-2.5 text-sm text-white"><input type="checkbox" name="use_vidsrc" className="admin-check" checked={form.use_vidsrc} onChange={set('use_vidsrc')} /> Use VidSrc auto-embed (requires a valid TMDB ID)</label></div>
-            <div className="admin-field"><label className="admin-label">Episodes / sources — one per line: <code>Label | https://embed-url</code></label>
-              <textarea name="episodes_text" className="admin-textarea" rows={4} placeholder={'Full Movie | https://example.com/embed/123\nS1E1 | https://example.com/embed/456'} value={form.episodes_text} onChange={set('episodes_text')}></textarea></div>
-            <div className="admin-form-grid">
-              <div className="admin-field"><label className="admin-label">Or upload a video file</label><input type="file" ref={videoFile} className="admin-input" accept="video/*" /></div>
-              <div className="admin-field"><label className="admin-label">Video label</label><input type="text" className="admin-input" placeholder="Full Movie" value={form.video_label} onChange={set('video_label')} /></div>
+            <div className="admin-field rounded-xl border border-orange-500/20 bg-orange-500/5 p-4">
+              <label className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                <input type="checkbox" name="is_agasobanuye" className="admin-check" checked={!!form.is_agasobanuye} onChange={set('is_agasobanuye')} />
+                Kinyarwanda-dubbed content (Agasobanuye)
+              </label>
+              {form.is_agasobanuye && (
+                <>
+                  <div className="admin-field mt-4">
+                    <label className="admin-label">Interpreter (Musobanuzi)</label>
+                    <select name="interpreter" className="admin-select" value={form.interpreter} onChange={set('interpreter')}>
+                      <option value="">Select interpreter</option>
+                      {[...new Set([...INTERPRETERS, form.interpreter].filter(Boolean))].map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  </div>
+                  {form.media_type === 'movie' ? (
+                    <div className="admin-field mt-4">
+                      <label className="admin-label">Dubbed video URL</label>
+                      <div className="flex gap-2">
+                        <input type="url" className="admin-input min-w-0 flex-1" placeholder="https://…" value={form.agasobanuye_video_url}
+                          onChange={(event) => {
+                            const result = convertVideoUrl(event.target.value);
+                            setForm((current) => ({ ...current, agasobanuye_video_url: result.url }));
+                            setConvertedMovie(result.converted);
+                          }} />
+                        <button type="button" className="admin-btn admin-btn-ghost" onClick={() => openPreview('movie', form.agasobanuye_video_url)}>Preview Video</button>
+                      </div>
+                      {convertedMovie && <p className="mt-1 text-xs text-emerald-300">Auto-converted to an embeddable link.</p>}
+                      {renderPreview('movie')}
+                    </div>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="admin-label mb-0">Series episodes / parts</p>
+                        <button type="button" className="admin-btn admin-btn-ghost" onClick={addDubbedEpisode}>+ Add Episode / Part</button>
+                      </div>
+                      {form.agasobanuye_episodes.map((episode, index) => {
+                        const previewKey = `episode-${index}`;
+                        return (
+                          <div key={`${episode.episode_number}-${index}`} className="rounded-xl border border-white/10 bg-black/30 p-3">
+                            <div className="admin-form-grid">
+                              <div className="admin-field"><label className="admin-label">Episode Number</label>
+                                <input type="number" min="1" className="admin-input" value={episode.episode_number}
+                                  onChange={(event) => updateDubbedEpisode(index, 'episode_number', Number(event.target.value))} /></div>
+                              <div className="admin-field"><label className="admin-label">Episode Title</label>
+                                <input type="text" className="admin-input" placeholder={`Agace ka ${index + 1}`} value={episode.title || ''}
+                                  onChange={(event) => updateDubbedEpisode(index, 'title', event.target.value)} /></div>
+                            </div>
+                            <div className="admin-field">
+                              <label className="admin-label">Video URL</label>
+                              <div className="flex gap-2">
+                                <input type="url" className="admin-input min-w-0 flex-1" placeholder="https://…" value={episode.video_url || ''}
+                                  onChange={(event) => {
+                                    const result = convertVideoUrl(event.target.value);
+                                    updateDubbedEpisode(index, 'video_url', result.url, result.converted);
+                                  }} />
+                                <button type="button" className="admin-btn admin-btn-ghost" onClick={() => openPreview(previewKey, episode.video_url)}>Preview Video</button>
+                              </div>
+                              {episode.converted && <p className="mt-1 text-xs text-emerald-300">Auto-converted to an embeddable link.</p>}
+                            </div>
+                            <div className="admin-field">
+                              <label className="admin-label">Or upload this episode</label>
+                              <input type="file" ref={(element) => { episodeFiles.current[index] = element; }} className="admin-input" accept="video/*" />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button type="button" className="admin-btn admin-btn-ghost" disabled={index === 0} onClick={() => moveDubbedEpisode(index, -1)}>Move up</button>
+                              <button type="button" className="admin-btn admin-btn-ghost" disabled={index === form.agasobanuye_episodes.length - 1} onClick={() => moveDubbedEpisode(index, 1)}>Move down</button>
+                              <button type="button" className="admin-btn admin-btn-ghost" onClick={() => removeDubbedEpisode(index)}>Remove</button>
+                            </div>
+                            {renderPreview(previewKey)}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
+            {(!form.is_agasobanuye || form.media_type !== 'tv') && (
+              <>
+                <div className="admin-field"><label className="flex items-center gap-2.5 text-sm text-white"><input type="checkbox" name="use_vidsrc" className="admin-check" checked={form.use_vidsrc} onChange={set('use_vidsrc')} /> Use VidSrc auto-embed (requires a valid TMDB ID)</label></div>
+                <div className="admin-field"><label className="admin-label">Episodes / sources — one per line: <code>Label | https://embed-url</code></label>
+                  <textarea name="episodes_text" className="admin-textarea" rows={4} placeholder={'Full Movie | https://example.com/embed/123\nS1E1 | https://example.com/embed/456'} value={form.episodes_text} onChange={set('episodes_text')}></textarea></div>
+                <div className="admin-form-grid">
+                  <div className="admin-field"><label className="admin-label">Or upload a video file</label><input type="file" ref={videoFile} className="admin-input" accept="video/*" /></div>
+                  <div className="admin-field"><label className="admin-label">Video label</label><input type="text" className="admin-input" placeholder="Full Movie" value={form.video_label} onChange={set('video_label')} /></div>
+                </div>
+              </>
+            )}
             <div className="flex gap-3 justify-end mt-4">
               <button type="button" className="admin-btn admin-btn-ghost" id="modal-cancel" onClick={() => setModal(false)}>Cancel</button>
               <button type="submit" className="admin-btn admin-btn-primary">Save Title</button>

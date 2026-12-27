@@ -5,7 +5,7 @@ import Icon from '../lib/Icon';
 import { Link } from '../lib/router';
 import { get } from '../lib/api';
 import usePageMeta from '../lib/usePageMeta';
-import HeroBackground from '../components/HeroBackground';
+import CinematicBackground from '../components/CinematicBackground';
 import { isModernCatalogItem, isPosterResolutionSufficient } from '../lib/catalog';
 
 const DEFAULT_DESC = 'Explore Chinese movies and discover your next favorite story.';
@@ -25,7 +25,6 @@ export default function Chine() {
   usePageMeta('Chine — CineNova', 'Chinese movies on CineNova.');
   const [hero, setHero] = useState(null);
   const [thumbs, setThumbs] = useState([]);
-  const [marquee, setMarquee] = useState([]);
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('loading');
   const [page, setPage] = useState(1);
@@ -38,7 +37,6 @@ export default function Chine() {
       if (!list.length) return;
       setHero(list[0]);
       setThumbs(list.slice(0, 6));
-      setMarquee(list.map((item) => item.poster_url).filter(Boolean));
     }).catch((error) => {
       console.error('Chinese movie highlights failed to load:', error);
     });
@@ -67,20 +65,7 @@ export default function Chine() {
   return (
     <PageShell activePage="chine" mediaType="movie">
       <section className="relative min-h-[61.2vh] lg:min-h-[69.7vh] flex items-end overflow-hidden catalog-hero" id="hero" aria-label="Chinese cinema hero">
-        <HeroBackground imageUrl={featured?.backdrop_url}>
-          <div className="absolute inset-0 catalog-hero-overlay z-10"></div>
-        </HeroBackground>
-        <div className="hero-poster-marquee absolute inset-0 z-[1]" aria-hidden="true">
-          {[marquee, [...marquee].reverse()].map((sources, index) => (
-            <div key={index} className={`hero-poster-row ${index ? 'hero-poster-row--two' : 'hero-poster-row--one'}`} id={index ? 'hero-posters-two' : 'hero-posters-one'}>
-              {sources.concat(sources).map((src, posterIndex) => (
-                <div className="hero-poster" key={posterIndex}>
-                  <img src={src} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} onLoad={(event) => { if (!isPosterResolutionSufficient(event.currentTarget)) event.currentTarget.style.visibility = 'hidden'; }} loading="lazy" width="342" height="513" />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
+        <CinematicBackground />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-20 pb-4 pt-16">
           <div id="hero-content" className="text-center max-w-4xl mx-auto animate-fade-in-up">
             <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-orange-300 mb-4"><span>🇨🇳</span> Chinese Cinema</p>

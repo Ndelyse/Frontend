@@ -4,6 +4,7 @@ import { Link, useNavigate } from '../lib/router';
 import { useAuth, useRequireAuth } from '../lib/auth';
 import { useBodyClass } from '../lib/usePageMeta';
 import usePageMeta from '../lib/usePageMeta';
+import UserAvatar from '../components/UserAvatar';
 
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', href: 'admin/dashboard.html', icon: 'grid' },
@@ -60,7 +61,6 @@ export default function AdminLayout({ active, title, subtitle, children }) {
 
   if (!user) return <div className="admin-shell" id="admin-shell-root"></div>;
   const displayName = String(user.name || user.username || 'Admin').trim();
-  const initial = displayName.charAt(0).toUpperCase() || 'A';
   const liveDate = new Intl.DateTimeFormat(undefined, {
     weekday: 'long', day: '2-digit', month: 'short', year: 'numeric',
   }).format(now);
@@ -118,7 +118,7 @@ export default function AdminLayout({ active, title, subtitle, children }) {
             aria-expanded={profileOpen}
             onClick={() => setProfileOpen((value) => !value)}
           >
-            <span className="admin-user-avatar" aria-hidden="true">{initial}</span>
+            <UserAvatar user={user} size={38} className="admin-user-avatar" />
             <span className="admin-user-copy"><strong>{displayName}</strong><small>Administrator</small></span>
             <Icon name="chevron-down" className={'admin-user-chevron' + (profileOpen ? ' is-open' : '')} />
           </button>

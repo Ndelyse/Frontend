@@ -6,7 +6,7 @@ import Icon from '../lib/Icon';
 import { Link, useNavigate } from '../lib/router';
 import { get } from '../lib/api';
 import usePageMeta from '../lib/usePageMeta';
-import HeroBackground from '../components/HeroBackground';
+import CinematicBackground from '../components/CinematicBackground';
 import { isModernCatalogItem, isPosterResolutionSufficient } from '../lib/catalog';
 
 const GRID_SKELETON = Array.from({ length: 12 });
@@ -53,7 +53,6 @@ export default function Browse({ cfg }) {
   const { mediaType, mode } = cfg;
   const [hero, setHero] = useState(null);       // currently displayed hero item
   const [thumbs, setThumbs] = useState([]);
-  const [marquee, setMarquee] = useState([]);
   const [row1, setRow1] = useState([]);
   const [row2, setRow2] = useState([]);
   const [items, setItems] = useState([]);
@@ -87,7 +86,7 @@ export default function Browse({ cfg }) {
       const list = ((res.data && res.data.items) || []).filter(isModernCatalogItem);
       addFeaturedUpcoming((res.data && res.data.upcoming) || []);
       if (!list.length) return;
-      setHero(list[0]); setThumbs(list.slice(0, 6)); setMarquee(list.map((i) => i.poster_url).filter(Boolean));
+      setHero(list[0]); setThumbs(list.slice(0, 6));
     }).catch(() => {});
 
     const loadRow = (row, set) => {
@@ -154,18 +153,7 @@ export default function Browse({ cfg }) {
   return (
     <PageShell activePage={cfg.activePage} mediaType={mediaType} mobileSearchAtFilters>
       <section className="relative min-h-[78vh] lg:min-h-[88vh] flex items-end overflow-hidden catalog-hero" id="hero">
-        <HeroBackground imageUrl={h && h.backdrop_url}>
-          <div className="absolute inset-0 hero-gradient z-10"></div>
-          <div className="absolute inset-0 catalog-hero-overlay z-10"></div>
-        </HeroBackground>
-
-        <div className="hero-poster-marquee absolute inset-0 z-[1]" aria-hidden="true">
-          {[marquee, [...marquee].reverse()].map((src, i) => (
-            <div key={i} className={'hero-poster-row ' + (i ? 'hero-poster-row--two' : 'hero-poster-row--one')} id={i ? 'hero-posters-two' : 'hero-posters-one'}>
-              {src.concat(src).map((url, k) => <div className="hero-poster" key={k}><img src={url} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} onLoad={(event) => { if (!isPosterResolutionSufficient(event.currentTarget)) event.currentTarget.style.visibility = 'hidden'; }} loading="lazy" width="342" height="513" /></div>)}
-            </div>
-          ))}
-        </div>
+        <CinematicBackground />
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-20 pb-4 pt-16">
           <div id="hero-content" className="text-center max-w-4xl mx-auto animate-fade-in-up">
