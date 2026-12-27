@@ -138,9 +138,9 @@ export function Login() {
               <div role="alert" id="auth-error" className={ERR_CLS + (error ? '' : ' hidden')}>{error}</div>
               <form id="login-form" noValidate className="auth-form-stack" onSubmit={submit}>
                 <div>
-                  <label htmlFor="username" className="auth-visually-hidden-label">Username</label>
+                  <label htmlFor="username" className="auth-visually-hidden-label">Username or email</label>
                   <div className="auth-input-wrap">
-                    <input type="text" id="username" name="username" required autoComplete="username" className="auth-input" placeholder="Enter your username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
+                    <input type="text" id="username" name="username" required autoComplete="username" className="auth-input" placeholder="Enter your username or email" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
                     <span className="auth-input-icon"><Icon name="user" className={ICON_CLS} /></span>
                   </div>
                 </div>
