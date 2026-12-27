@@ -105,22 +105,46 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingGoogle, setPendingGoogle] = useState(null);
 
   const submit = async (e) => {
-    e.preventDefault(); setError(''); setBusy(true);
+    e.preventDefault(); setError(''); setPendingGoogle(null); setBusy(true);
     try {
       const res = await auth.login(username.trim(), password, returnUrl);
       navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
     } catch (err) { setBusy(false); setError(err.message || 'Incorrect username or password.'); }
   };
   const continueWithGoogle = async (accessToken) => {
+    setError(''); setPendingGoogle(null); setBusy(true);
+    try {
+      const res = await auth.loginWithGoogle(accessToken, { mode: 'login', returnUrl });
+      navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
+    } catch (err) {
+      setBusy(false);
+      const profile = err.data?.pendingGoogleUser;
+      if (err.status === 404 && err.data?.code === 'USER_NOT_FOUND' && profile?.email) {
+        setPendingGoogle({ accessToken, profile });
+        return;
+      }
+      setError(err.message || 'Google sign-in failed. Please try again.');
+    }
+  };
+  const signupWithPendingGoogle = async () => {
+    if (!pendingGoogle || busy) return;
     setError(''); setBusy(true);
     try {
-      const res = await auth.loginWithGoogle(accessToken, returnUrl);
+      const res = await auth.loginWithGoogle(pendingGoogle.accessToken, { mode: 'signup', acceptTerms: true });
       navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
-    } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
+    } catch (err) {
+      setBusy(false);
+      setError(err.message || 'Google sign-up failed. Please try again.');
+    }
   };
-  const googleError = () => { setBusy(false); setError('Google sign-in could not be completed. Please try again.'); };
+  const googleError = () => {
+    setBusy(false);
+    setPendingGoogle(null);
+    setError('Google sign-in could not be completed. Please try again.');
+  };
 
   return (
     <>
@@ -136,6 +160,29 @@ export function Login() {
                 <p>Log in to continue your CineNova journey</p>
               </div>
               <div role="alert" id="auth-error" className={ERR_CLS + (error ? '' : ' hidden')}>{error}</div>
+              {pendingGoogle && (
+                <div className="auth-google-signup-prompt" role="alert" aria-live="assertive">
+                  <p className="auth-google-signup-prompt__message">
+                    No account found for {pendingGoogle.profile.email}. Please sign up first.
+                  </p>
+                  <p className="auth-google-signup-prompt__terms">
+                    By selecting Sign Up Now, you agree to our Terms of Service and Privacy Policy.
+                  </p>
+                  <button
+                    type="button"
+                    className="auth-google-signup-prompt__button"
+                    disabled={busy}
+                    onClick={signupWithPendingGoogle}
+                  >
+                    {busy && (
+                      <svg className="auth-google-signup-prompt__spinner" viewBox="0 0 20 20" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="30 14" />
+                      </svg>
+                    )}
+                    {busy ? 'Creating account…' : 'Sign Up Now'}
+                  </button>
+                </div>
+              )}
               <form id="login-form" noValidate className="auth-form-stack" onSubmit={submit}>
                 <div>
                   <label htmlFor="username" className="auth-visually-hidden-label">Username or email</label>
@@ -195,7 +242,7 @@ export function Signup() {
   const continueWithGoogle = async (accessToken) => {
     setError(''); setBusy(true);
     try {
-      const res = await auth.loginWithGoogle(accessToken, '', f.agree);
+      const res = await auth.loginWithGoogle(accessToken, { mode: 'signup', acceptTerms: f.agree });
       navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
     } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
   };
