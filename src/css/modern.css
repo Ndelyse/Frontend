@@ -462,6 +462,13 @@ body #main-content .season-button.is-active {
     .watch-section--player > div:first-child > [aria-live="polite"] { order: 5; flex: 0 0 auto; }
 }
 
+@media (max-width: 768px) {
+    .watch-page .watch-section--player {
+        width: 95vw;
+        margin-inline: calc((100% - 95vw) / 2);
+    }
+}
+
 /* ---------- Floating owner showcase ---------- */
 .owner-profile-fab-wrap {
     position: fixed; z-index: 80; right: 24px; bottom: 24px; width: 60px; height: 60px;
