@@ -75,17 +75,19 @@ export function AuthProvider({ children }) {
   );
 }
 export const useAuth = () => useContext(AuthCtx);
+export const isAdminUser = (user) => !!user && (user.role === 'admin' || !!user.isAdmin);
 
 /** Gate: redirect to login (or home for non-admins). Renders nothing until the check passes. */
 export function useRequireAuth({ admin = false } = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
   const { path } = useRouter();
+  const adminUser = isAdminUser(auth.user);
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.authenticated) navigate('/login?return=' + encodeURIComponent(path.replace(/^\//, '') || 'index'), { replace: true });
-    else if (admin && auth.user.role !== 'admin') navigate('/', { replace: true });
-  }, [auth.loading, auth.authenticated, auth.user, admin, navigate, path]);
-  return !auth.loading && auth.authenticated && (!admin || auth.user.role === 'admin') ? auth.user : null;
+    else if (admin && !adminUser) navigate('/', { replace: true });
+  }, [auth.loading, auth.authenticated, auth.user, admin, adminUser, navigate, path]);
+  return !auth.loading && auth.authenticated && (!admin || adminUser) ? auth.user : null;
 }
 export { toRoute };

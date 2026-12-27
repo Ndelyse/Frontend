@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 import Icon from '../lib/Icon';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
-import { useAuth } from '../lib/auth';
+import { isAdminUser, useAuth } from '../lib/auth';
 import usePageMeta, { useBodyClass } from '../lib/usePageMeta';
 import CinematicBackground from '../components/CinematicBackground';
 import { GOOGLE_OAUTH_CONFIGURED } from '../lib/googleOAuth';
@@ -90,7 +90,7 @@ function useRedirectIfAuthed() {
   const auth = useAuth(); const navigate = useNavigate();
   useEffect(() => {
     if (!auth.loading && auth.authenticated) {
-      navigate('/', { replace: true });
+      navigate(isAdminUser(auth.user) ? '/admin' : '/', { replace: true });
     }
   }, [auth.loading, auth.authenticated, auth.user, navigate]);
 }
@@ -110,14 +110,14 @@ export function Login() {
     e.preventDefault(); setError(''); setBusy(true);
     try {
       const res = await auth.login(username.trim(), password, returnUrl);
-      navigate('index.html');
+      navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
     } catch (err) { setBusy(false); setError(err.message || 'Incorrect username or password.'); }
   };
   const continueWithGoogle = async (accessToken) => {
     setError(''); setBusy(true);
     try {
       const res = await auth.loginWithGoogle(accessToken, returnUrl);
-      navigate('index.html');
+      navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
     } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
   };
   const googleError = () => { setBusy(false); setError('Google sign-in could not be completed. Please try again.'); };
@@ -174,7 +174,11 @@ export function Signup() {
   const auth = useAuth(); const navigate = useNavigate();
   const [done, setDone] = useState(false);
   // Skip the form if already signed in — but not right after signing up (the success card is shown instead).
-  useEffect(() => { if (!done && !auth.loading && auth.authenticated) navigate('/', { replace: true }); }, [done, auth.loading, auth.authenticated, navigate]);
+  useEffect(() => {
+    if (!done && !auth.loading && auth.authenticated) {
+      navigate(isAdminUser(auth.user) ? '/admin' : '/', { replace: true });
+    }
+  }, [done, auth.loading, auth.authenticated, auth.user, navigate]);
   const [f, setF] = useState({ username: '', email: '', password: '', confirm: '', agree: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -192,7 +196,7 @@ export function Signup() {
     setError(''); setBusy(true);
     try {
       const res = await auth.loginWithGoogle(accessToken, '', f.agree);
-      navigate('index.html');
+      navigate(isAdminUser(res.data.user) ? '/admin' : '/', { replace: true });
     } catch (err) { setBusy(false); setError(err.message || 'Google sign-in failed. Please try again.'); }
   };
   const googleError = () => { setBusy(false); setError('Google sign-in could not be completed. Please try again.'); };
