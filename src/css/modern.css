@@ -1550,15 +1550,6 @@ body #main-content :is(#hero-watch-btn, #hero-watch-later-btn, #loadMoreBtn).her
 @media (hover: none) {
     .cn-account-settings__camera { opacity: .82; }
 }
-.cn-account-menu__guest .cn-account-menu__login {
-    display: inline-flex;
-    min-height: 2.55rem;
-    align-items: center;
-    padding: .55rem 1rem;
-    color: #fff;
-    font-size: .82rem;
-    font-weight: 650;
-}
 .home-welcome-account .cn-account-menu__trigger {
     min-height: 2.55rem;
     padding-inline: .8rem;
@@ -2779,7 +2770,6 @@ body #main-content .season-button.season-button.is-active {
     color: #ffffff !important;
 }
 body #root .cn-account-menu__dropdown .cn-account-menu__link,
-body #root .cn-account-menu__guest .cn-account-menu__login,
 body #root .cn-account-menu__guest .home-welcome-signup {
     color: #ffffff !important;
 }

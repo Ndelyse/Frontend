@@ -45,7 +45,6 @@ export default function AccountMenu({ className = '', guestLinks = false }) {
   if (!user && guestLinks) {
     return (
       <div className={`cn-account-menu cn-account-menu--guest ${className}`}>
-        <Link href="login.html" className="cn-account-menu__login">Log in</Link>
         <Link href="signup.html" className="home-welcome-signup">Sign Up</Link>
       </div>
     );
