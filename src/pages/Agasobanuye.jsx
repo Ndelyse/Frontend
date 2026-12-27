@@ -1,13 +1,11 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import Icon from '../lib/Icon';
 import PageShell from '../components/PageShell';
-import { get, post, subscribeToCatalogUpdates } from '../lib/api';
-import { useAuth } from '../lib/auth';
+import { get, subscribeToCatalogUpdates } from '../lib/api';
 import { Link, useNavigate, useSearchParams } from '../lib/router';
 import usePageMeta from '../lib/usePageMeta';
 
 const PROGRESS_PREFIX = 'cinenova_progress_';
-const LAST_EP_PREFIX = 'cinenova_last_ep_';
 const LEGACY_PROGRESS_PREFIX = 'cinenova_watch_progress';
 const DEFAULT_INTERPRETERS = ['Rocky', 'Sankara', 'Junior Giti', 'Gahenda', 'PK'];
 
@@ -46,48 +44,11 @@ function readProgressRecords() {
   ));
 }
 
-function formatTime(seconds) {
-  const value = Math.max(0, Math.floor(Number(seconds) || 0));
-  const hours = Math.floor(value / 3600);
-  const minutes = Math.floor((value % 3600) / 60);
-  const remainder = value % 60;
-  return hours
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
-    : `${minutes}:${String(remainder).padStart(2, '0')}`;
-}
-
 function watchUrl(item, episodeNumber) {
   const type = item.media_type === 'tv' ? 'tv' : 'movie';
   const id = encodeURIComponent(item.id || item.tmdb_id || 0);
   return `watch.html?id=${id}&type=${type}${type === 'tv' ? `&ep=${Math.max(1, Number(episodeNumber) || 1)}` : ''}`;
 }
-
-const ProgressCard = memo(function ProgressCard({ item, onRemove }) {
-  const duration = Number(item.duration_seconds) || 0;
-  const position = Math.min(Number(item.position_seconds) || 0, duration);
-  const remaining = Math.max(0, duration - position);
-  const percentage = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
-  const isSeries = item.media_type === 'tv';
-  const episode = Number(item.episode_number) || 1;
-  return (
-    <div className="agas-progress-card group relative w-[132px] flex-shrink-0 sm:w-[150px]">
-      <Link href={watchUrl(item, episode)} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-white/5">
-          <img src={item.poster_url || ''} alt={item.title || 'Continue watching'} className="h-full w-full object-cover" loading="lazy" decoding="async" />
-          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent px-2.5 pb-3 pt-8 text-[11px] font-semibold text-white">
-            {isSeries ? `Ep ${episode} • ${formatTime(remaining)} left` : `${formatTime(remaining)} left`}
-          </span>
-          <span className="agas-progress-card__bar" style={{ width: `${percentage}%` }} />
-        </div>
-        <p className="mt-2 truncate text-xs font-semibold text-white">{item.title || 'Untitled'}</p>
-      </Link>
-      <button type="button" className="agas-progress-card__remove" aria-label={`Remove ${item.title} from Continue Watching`} title="Remove"
-        onClick={() => onRemove(item)}>
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
-});
 
 const DubbedCard = memo(function DubbedCard({ item, progress }) {
   const isSeries = item.media_type === 'tv';
@@ -121,7 +82,6 @@ function uploadTime(item) {
 
 export default function Agasobanuye() {
   usePageMeta('Agasobanuye — CineNova', 'Browse Kinyarwanda-dubbed movies and series on CineNova.');
-  const auth = useAuth();
   const navigate = useNavigate();
   const params = useSearchParams();
   const searchString = params.toString();
@@ -191,7 +151,7 @@ export default function Agasobanuye() {
       && (!term || `${item.title || ''} ${item.interpreter || ''} ${item.genre || ''}`.toLocaleLowerCase().includes(term))
     ));
   }, [items, query, interpreter]);
-  const { progressByTitle, continueItems } = useMemo(() => {
+  const progressByTitle = useMemo(() => {
     const titles = new Map(items.map((item) => [`${item.media_type}:${item.id}`, item]));
     const latest = new Map();
     progress.forEach((record) => {
@@ -203,93 +163,12 @@ export default function Agasobanuye() {
       const previousTimestamp = new Date(previous?.updatedAt || previous?.updated_at || 0).getTime() || 0;
       if (!previous || timestamp >= previousTimestamp) latest.set(key, record);
     });
-    const continueByTitle = new Map();
-    latest.forEach((record, key) => {
-      const title = titles.get(key);
-      if (title) continueByTitle.set(key, { ...title, ...record, poster_url: title.poster_url || record.poster_url });
-    });
-    return {
-      progressByTitle: latest,
-      continueItems: [...continueByTitle.values()].sort((a, b) => (
-      (new Date(b.updatedAt || b.updated_at || 0).getTime() || 0)
-      - (new Date(a.updatedAt || a.updated_at || 0).getTime() || 0)
-      )),
-    };
+    return latest;
   }, [items, progress]);
 
   const latestItems = useMemo(() => [...items]
     .sort((a, b) => uploadTime(b) - uploadTime(a))
     .slice(0, 12), [items]);
-
-  const updateStoredProgress = useCallback((predicate, update) => {
-    try {
-      const keys = [];
-      for (let index = 0; index < localStorage.length; index += 1) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith(LEGACY_PROGRESS_PREFIX)) keys.push(key);
-      }
-      keys.forEach((key) => {
-        const records = JSON.parse(localStorage.getItem(key) || '[]');
-        if (!Array.isArray(records)) return;
-        const remaining = records.filter((record) => !predicate(record));
-        if (remaining.length) localStorage.setItem(key, JSON.stringify(remaining));
-        else localStorage.removeItem(key);
-      });
-      update();
-      setProgress(readProgressRecords());
-    } catch (error) {
-      console.error('Could not update saved playback progress.', error);
-      auth.notify('Playback progress could not be updated on this device.', 'error');
-    }
-  }, [auth.notify]);
-
-  const removeProgress = useCallback((record) => {
-    const id = String(record.id);
-    const episode = Number(record.episode_number) || 0;
-    const localKey = `${PROGRESS_PREFIX}${id}_ep_${episode || 1}`;
-    updateStoredProgress((item) => (
-      String(item.id) === id
-      && (item.media_type || 'movie') === (record.media_type || 'movie')
-      && Number(item.season_number || 0) === Number(record.season_number || 0)
-      && Number(item.episode_number || 0) === episode
-    ), () => {
-      localStorage.removeItem(localKey);
-      const lastEpisodeKey = `${LAST_EP_PREFIX}${id}`;
-      if (localStorage.getItem(lastEpisodeKey) === String(episode)) localStorage.removeItem(lastEpisodeKey);
-    });
-    if (auth.authenticated) {
-      post('/api/watch-progress', {
-        action: 'complete', media_type: record.media_type || 'movie', item_id: id,
-        season_number: Number(record.season_number) || 0, episode_number: episode,
-      }).catch((error) => {
-        console.error('Could not remove account playback progress:', error);
-        auth.notify('Removed from this device, but account progress could not be synced.', 'error');
-      });
-    }
-  }, [auth.authenticated, auth.notify, updateStoredProgress]);
-
-  const clearAllProgress = useCallback(() => {
-    try {
-      const keys = [];
-      for (let index = 0; index < localStorage.length; index += 1) {
-        const key = localStorage.key(index);
-        if (key && (key.startsWith(PROGRESS_PREFIX) || key.startsWith(LAST_EP_PREFIX) || key.startsWith(LEGACY_PROGRESS_PREFIX))) keys.push(key);
-      }
-      keys.forEach((key) => localStorage.removeItem(key));
-      setProgress([]);
-      if (auth.authenticated) {
-        post('/api/watch-progress', { action: 'clear' })
-          .then(() => auth.notify('Continue Watching cleared.'))
-          .catch((error) => {
-            console.error('Could not clear account playback progress:', error);
-            auth.notify('Cleared on this device, but account progress could not be synced.', 'error');
-          });
-      } else auth.notify('Continue Watching cleared.');
-    } catch (error) {
-      console.error('Could not clear saved playback progress.', error);
-      auth.notify('Playback progress could not be cleared.', 'error');
-    }
-  }, [auth.authenticated, auth.notify]);
 
   return (
     <PageShell activePage="agasobanuye" mediaType="movie" hideHeaderSearch>
@@ -299,20 +178,6 @@ export default function Agasobanuye() {
           <h1 className="mt-2 text-3xl font-extrabold text-white sm:text-4xl">Agasobanuye</h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-300">Movies and series with Kinyarwanda narration.</p>
         </header>
-
-        {continueItems.length > 0 && (
-          <section className="mb-8" aria-labelledby="agas-continue-heading">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="agas-continue-heading" className="text-lg font-bold text-white sm:text-xl">Continue Watching</h2>
-              <button type="button" className="agas-clear-progress" onClick={clearAllProgress}>Clear All</button>
-            </div>
-            <div className="flex gap-4 overflow-x-auto pb-3 hide-scrollbar">
-              {continueItems.map((item) => (
-                <ProgressCard key={`${item.media_type}:${item.id}`} item={item} onRemove={removeProgress} />
-              ))}
-            </div>
-          </section>
-        )}
 
         <div className="header-search-wrap agasobanuye-search">
           <Icon name="search" className="header-search-icon" />
