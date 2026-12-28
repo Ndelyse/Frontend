@@ -84,7 +84,7 @@ export default function OwnerShowcase() {
           aria-expanded={open}
           onClick={() => setOpen(true)}
         >
-          <img src={profile.photo_url || DEFAULT_OWNER_PROFILE.photo_url} alt="" onError={(event) => {
+          <img src="/images/creator-avatar.png" alt="" onError={(event) => {
             event.currentTarget.onerror = null;
             event.currentTarget.src = DEFAULT_OWNER_PROFILE.photo_url;
           }} />

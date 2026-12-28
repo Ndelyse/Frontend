@@ -526,9 +526,7 @@ body #main-content .season-button.is-active {
     cursor: pointer; transition: transform .24s cubic-bezier(.2, .75, .25, 1), box-shadow .24s ease, filter .24s ease;
 }
 .owner-profile-fab::after {
-    position: absolute; z-index: 1; inset: 0; border: 2px solid transparent; border-radius: 50%;
-    background: linear-gradient(transparent, transparent) padding-box,
-        linear-gradient(135deg, #ffe2a6, #ff8a2a 42%, #d72d1e 76%, #ffba68) border-box;
+    position: absolute; z-index: 1; inset: 0; border: 2px solid rgba(255, 154, 76, .9); border-radius: 50%;
     content: ""; pointer-events: none;
 }
 .owner-profile-fab-wrap:hover .owner-profile-fab,
@@ -538,7 +536,7 @@ body #main-content .season-button.is-active {
 }
 .owner-profile-fab-wrap:active .owner-profile-fab { transform: scale(.95); }
 .owner-profile-fab:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.owner-profile-fab img { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border-radius: 50%; object-fit: cover; object-position: center 12%; }
+.owner-profile-fab img { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; padding: 3px; border-radius: 50%; background: #fff; object-fit: contain; object-position: center; }
 .owner-profile-fab__badge {
     position: absolute; z-index: 2; right: 2px; bottom: 2px; width: 12px; height: 12px; border: 2px solid #111116;
     border-radius: 50%; background: #65e69a; box-shadow: 0 0 9px rgba(101, 230, 154, .7);
