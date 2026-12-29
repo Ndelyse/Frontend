@@ -341,10 +341,10 @@ function VisitorsInner() {
     <>
       <div className="admin-stats-grid"><StatCard icon="eye" label="Total Visitors" value={total} /></div>
       <div className="admin-panel"><div className="admin-panel-head"><span className="admin-panel-title">Recent Visits</span></div>
-        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Time</th><th>Path</th><th>Device</th><th>Browser</th><th>Referrer</th><th></th></tr></thead>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Time</th><th>Path</th><th>Location</th><th>Device</th><th>Browser</th><th>Referrer</th><th></th></tr></thead>
           <tbody id="table-body">{rows && (rows.length ? rows.map((v, i) => (
-            <tr key={v.id || i}><td className="text-gray-500">{v.timestamp || ''}</td><td className="admin-cell-title">{v.path || '/'}</td><td>{v.device || 'Unknown'}</td><td>{v.browser || 'Unknown'}</td><td className="text-gray-500">{v.referrer || '—'}</td><td><button type="button" className="admin-icon-btn admin-icon-btn--danger" aria-label="Delete visitor record" title="Delete visitor record" onClick={() => setDeleteTarget(v)}><Icon name="trash" className="w-4 h-4" /></button></td></tr>
-          )) : <tr><td colSpan={6} className="admin-table-empty">No visits recorded yet.</td></tr>)}</tbody></table></div></div>
+            <tr key={v.id || i}><td className="text-gray-500">{v.timestamp || ''}</td><td className="admin-cell-title">{v.path || '/'}</td><td>{v.location || 'Unknown'}</td><td>{v.device || 'Unknown'}</td><td>{v.browser || 'Unknown'}</td><td className="text-gray-500">{v.referrer || '—'}</td><td><button type="button" className="admin-icon-btn admin-icon-btn--danger" aria-label="Delete visitor record" title="Delete visitor record" onClick={() => setDeleteTarget(v)}><Icon name="trash" className="w-4 h-4" /></button></td></tr>
+          )) : <tr><td colSpan={7} className="admin-table-empty">No visits recorded yet.</td></tr>)}</tbody></table></div></div>
       <div className={'admin-modal-overlay admin-glass-overlay admin-user-dialog-overlay' + (deleteTarget ? ' is-open' : '')}
         onClick={(event) => { if (event.target === event.currentTarget && !deleting) setDeleteTarget(null); }}>
         {deleteTarget && <div className="admin-modal admin-glass-modal admin-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="visitor-delete-heading">

@@ -14,12 +14,15 @@ body.auth-page {
     z-index: 1200;
     top: 1.25rem;
     right: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: .65rem;
     max-width: min(26rem, calc(100vw - 2rem));
     padding: .9rem 1.15rem;
     border: 1px solid rgba(255, 255, 255, .16);
     border-radius: .9rem;
     color: #fff;
-    background: rgba(18, 20, 23, .94);
+    background: rgba(18, 20, 23, .78);
     box-shadow: 0 12px 34px rgba(0, 0, 0, .4), 0 0 22px rgba(255, 106, 26, .17);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
@@ -27,6 +30,34 @@ body.auth-page {
     font-weight: 650;
     animation: fadeInUp .22s ease both;
 }
+.auth-success-toast__icon {
+    display: grid;
+    width: 1.45rem;
+    height: 1.45rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 50%;
+    color: #ffad72;
+    background: rgba(255,106,26,.14);
+    font-size: .75rem;
+}
+.auth-success-toast__close {
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: 0 0 auto;
+    place-items: center;
+    margin-left: .35rem;
+    border: 0;
+    border-radius: 50%;
+    color: rgba(255,255,255,.65);
+    background: transparent;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.auth-success-toast__close:hover { color: #fff; background: rgba(255,255,255,.1); }
 
 .auth-success-toast.is-error {
     border-color: rgba(248, 113, 113, .35);

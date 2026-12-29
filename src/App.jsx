@@ -12,6 +12,7 @@ import Profile from './pages/Profile';
 import OwnerShowcase from './components/OwnerShowcase';
 import { Login, Signup } from './pages/AuthPages';
 import Dashboard from './admin/Dashboard';
+import AdminMessages from './admin/AdminMessages';
 import Movies from './admin/Movies';
 import OwnerProfile from './admin/OwnerProfile';
 import { Categories, Countries } from './admin/Lists';
@@ -26,7 +27,7 @@ const ROUTES = {
   '/agasobanuye': Agasobanuye,
   '/chine': Chine, '/watch': Watch, '/login': Login, '/signup': Signup, '/profile': Profile,
   '/admin': Dashboard, '/admin/dashboard': Dashboard, '/admin/movies': Movies, '/admin/categories': Categories,
-  '/admin/countries': Countries, '/admin/upload': Upload, '/admin/users': Users, '/admin/analytics': Analytics,
+  '/admin/countries': Countries, '/admin/upload': Upload, '/admin/users': Users, '/admin/messages': AdminMessages, '/admin/analytics': Analytics,
   '/admin/visitors': Visitors, '/admin/settings': Settings, '/admin/owner-profile': OwnerProfile, '/admin/system': System,
 };
 

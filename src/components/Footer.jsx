@@ -2,31 +2,13 @@ import { useEffect, useState } from 'react';
 import Icon from '../lib/Icon';
 import { Link } from '../lib/router';
 import { useAuth } from '../lib/auth';
-import { get, post } from '../lib/api';
+import { post } from '../lib/api';
 
 const SOCIALS = ['twitter', 'github', 'youtube', 'linkedin'];
 const LINK = 'text-gray-400 hover:text-orange-400 transition-colors';
-const fmtDate = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
-
-function Updates({ updates }) {
-  if (updates === null) return <p className="text-gray-500 text-xs">Loading updates…</p>;
-  if (updates === false) return <p className="text-gray-500 text-xs">Updates are temporarily unavailable.</p>;
-  if (!updates.length) return <p className="text-gray-500 text-xs leading-relaxed">No movie updates yet. Check back soon.</p>;
-  return updates.slice(0, 3).map((u) => (
-    <div className="cn-footer-update-item" id={`cn-footer-update-${u.id}`} key={u.id}>
-      <span className="cn-footer-update-icon"><Icon name="alert" className="w-3.5 h-3.5" /></span>
-      <div className="min-w-0">
-        <p className="cn-footer-update-message">{u.message || 'New update from CineNova.'}</p>
-        {u.movie_title && <p className="cn-footer-update-title">{u.movie_title}</p>}
-        <p className="cn-footer-update-date">{fmtDate(u.created_at)}</p>
-      </div>
-    </div>
-  ));
-}
 
 export default function Footer() {
   const auth = useAuth();
-  const [updates, setUpdates] = useState(null);
   const [email, setEmail] = useState('');
   const [nlStatus, setNlStatus] = useState({ text: '', cls: '' });
   const [nlBusy, setNlBusy] = useState(false);
@@ -34,8 +16,6 @@ export default function Footer() {
   const [upStatus, setUpStatus] = useState({ text: '', cls: '' });
   const [upBusy, setUpBusy] = useState(false);
 
-  const loadUpdates = () => get('/api/updates?limit=5').then((r) => setUpdates((r.data && r.data.updates) || [])).catch(() => setUpdates(false));
-  useEffect(() => { loadUpdates(); }, []);
   useEffect(() => { if (auth.authenticated && auth.user && auth.user.email) setEmail((cur) => cur || auth.user.email); }, [auth.authenticated, auth.user]);
 
   const subscribe = async (e) => {
@@ -63,7 +43,6 @@ export default function Footer() {
         ? (d.failed > 0 ? `Published • ${d.sent} email(s) sent • ${d.failed} failed` : `Published • emailed ${d.sent} subscriber(s) ✓`)
         : 'Published • no email subscribers yet';
       setUpStatus({ text, cls: 'is-success' });
-      await loadUpdates();
     } catch (err) { setUpStatus({ text: err.message, cls: 'is-error' }); }
     setUpBusy(false);
   };
@@ -120,10 +99,6 @@ export default function Footer() {
                 <button type="submit" id="cn-newsletter-button" disabled={nlBusy}><span><Icon name="mail" className="w-3.5 h-3.5" /></span><span>Subscribe</span></button>
               </form>
               <span className={'cn-footer-newsletter-status ' + nlStatus.cls} aria-live="polite">{nlStatus.text}</span>
-            </div>
-            <div className="cn-footer-updates-wrap">
-              <div className="flex items-center justify-between gap-3 mb-2"><p className="cn-footer-updates-heading">Latest Movie Updates</p><span className="cn-footer-live-dot" aria-label="Live updates"></span></div>
-              <div id="cn-footer-updates" className="space-y-2"><Updates updates={updates} /></div>
             </div>
             {isAdmin && (
               <div id="cn-admin-update-composer" className="cn-footer-admin-composer mt-4">

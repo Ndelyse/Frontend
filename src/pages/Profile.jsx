@@ -25,11 +25,12 @@ export default function Profile() {
   useEffect(() => {
     if (activeTab !== 'messages') return;
     setMessagesLoading(true);
-    get('/api/messages')
+    auth.markMessagesRead()
+      .then(() => get('/api/messages'))
       .then((response) => setMessages(response.data?.messages || []))
       .catch((requestError) => setError(requestError.message || 'Could not load your messages.'))
       .finally(() => setMessagesLoading(false));
-  }, [activeTab]);
+  }, [activeTab, auth.markMessagesRead]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const save = async (e) => {

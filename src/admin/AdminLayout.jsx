@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import Icon from '../lib/Icon';
 import { Link, useNavigate } from '../lib/router';
 import { useAuth, useRequireAuth } from '../lib/auth';
+import { get } from '../lib/api';
 import { useBodyClass } from '../lib/usePageMeta';
 import usePageMeta from '../lib/usePageMeta';
 import UserAvatar from '../components/UserAvatar';
@@ -11,6 +12,7 @@ const NAV = [
   { key: 'movies', label: 'Movies & Series', href: 'admin/movies.html', icon: 'film' },
   { key: 'upload', label: 'Upload Video', href: 'admin/upload.html', icon: 'upload' },
   { key: 'users', label: 'Users', href: 'admin/users.html', icon: 'users' },
+  { key: 'messages', label: 'Messages', href: 'admin/messages.html', icon: 'comment' },
   { key: 'visitors', label: 'Visitors', href: 'admin/visitors.html', icon: 'eye' },
   { key: 'owner-profile', label: 'Owner Profile', href: 'admin/owner-profile.html', icon: 'user' },
 ];
@@ -29,7 +31,9 @@ export default function AdminLayout({ active, title, subtitle, children }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [flashes, setFlashes] = useState([]);
   const [now, setNow] = useState(() => new Date());
+  const [unreadCount, setUnreadCount] = useState(0);
   const flashTimers = useRef(new Map());
+  const previousUnread = useRef(null);
   const profileRef = useRef(null);
   const profileButtonRef = useRef(null);
 
@@ -42,7 +46,7 @@ export default function AdminLayout({ active, title, subtitle, children }) {
   const flash = useCallback((type, message) => {
     const id = Math.random().toString(36).slice(2);
     setFlashes((current) => [{ id, type, message: String(message) }, ...current]);
-    flashTimers.current.set(id, window.setTimeout(() => dismissFlash(id), 5000));
+    flashTimers.current.set(id, window.setTimeout(() => dismissFlash(id), 4000));
   }, [dismissFlash]);
   useEffect(() => () => {
     flashTimers.current.forEach((timer) => window.clearTimeout(timer));
@@ -70,6 +74,27 @@ export default function AdminLayout({ active, title, subtitle, children }) {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    const checkMessages = async () => {
+      try {
+        const response = await get('/api/admin/messages?action=unread-count');
+        if (!active) return;
+        const count = Math.max(0, Number(response.data?.unread_count) || 0);
+        if (previousUnread.current !== null && count > previousUnread.current) {
+          flash('success', 'New user messages or comments have arrived.');
+        }
+        previousUnread.current = count;
+        setUnreadCount(count);
+      } catch (error) {
+        if (active) console.warn('Could not check the admin inbox.', error);
+      }
+    };
+    checkMessages();
+    const timer = window.setInterval(checkMessages, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [flash, user?.id]);
 
   if (!user) return <div className="admin-shell" id="admin-shell-root"></div>;
   const displayName = String(user.name || user.username || 'Admin').trim();
@@ -114,6 +139,7 @@ export default function AdminLayout({ active, title, subtitle, children }) {
           {NAV.map((item) => (
             <Link key={item.key} href={item.href} aria-current={item.key === active ? 'page' : undefined} className={'admin-nav-link ' + (item.key === active ? 'is-active' : '')}>
               <Icon name={item.icon} className="w-[1.15rem] h-[1.15rem]" /><span>{item.label}</span>
+              {item.key === 'messages' && unreadCount > 0 && <span className="admin-nav-unread-badge" aria-label={`${unreadCount} unread items`}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
             </Link>
           ))}
         </nav>

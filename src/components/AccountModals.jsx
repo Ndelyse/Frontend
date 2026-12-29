@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../lib/Icon';
 import { useAuth } from '../lib/auth';
 import { loadPlaybackPreferences, savePlaybackPreferences } from '../lib/playbackPreferences';
+import { get, post } from '../lib/api';
 import UserAvatar, { AVATAR_PRESETS, avatarPresetSource } from './UserAvatar';
 
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
@@ -12,6 +13,7 @@ const CROP_SIZE = 240;
 export default function AccountModals({ modal, onClose, returnFocusRef }) {
   const auth = useAuth();
   const user = auth.user;
+  const messageTabsId = useId();
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -35,6 +37,18 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
   const [activeTab, setActiveTab] = useState('profile');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageTab, setMessageTab] = useState('updates');
+  const [messageDraft, setMessageDraft] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [messageError, setMessageError] = useState('');
+  const [messageSuccess, setMessageSuccess] = useState('');
+  const [updates, setUpdates] = useState([]);
+  const [updatesLoading, setUpdatesLoading] = useState(false);
+  const [updatesError, setUpdatesError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (modal !== 'settings' || !user) {
@@ -61,6 +75,41 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
   useEffect(() => () => {
     if (cropUrlRef.current) URL.revokeObjectURL(cropUrlRef.current);
   }, []);
+  useEffect(() => {
+    if (modal !== 'messages' || !user || !['updates', 'history'].includes(messageTab)) return undefined;
+    let active = true;
+    if (messageTab === 'updates') {
+      setUpdates([]);
+      setUpdatesLoading(true);
+      setUpdatesError('');
+      get('/api/updates?limit=20')
+        .then((response) => {
+          if (active) setUpdates(response.data?.updates || []);
+        })
+        .catch((requestError) => {
+          if (active) setUpdatesError(requestError.message || 'Could not load movie updates.');
+        })
+        .finally(() => {
+          if (active) setUpdatesLoading(false);
+        });
+    } else {
+      setMessages([]);
+      setMessagesLoading(true);
+      setMessageError('');
+      auth.markMessagesRead()
+        .then(() => get('/api/messages'))
+        .then((response) => {
+          if (active) setMessages(response.data?.messages || []);
+        })
+        .catch((requestError) => {
+          if (active) setMessageError(requestError.message || 'Could not load your messages.');
+        })
+        .finally(() => {
+          if (active) setMessagesLoading(false);
+        });
+    }
+    return () => { active = false; };
+  }, [modal, messageTab, user?.id, auth.markMessagesRead]);
   useEffect(() => {
     const canvas = cropCanvasRef.current;
     const image = cropImageRef.current;
@@ -94,7 +143,7 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
       const focusable = [...dialogRef.current.querySelectorAll(
-        'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
       )].filter((element) => element.offsetParent !== null);
       if (!focusable.length) return;
       const first = focusable[0], last = focusable[focusable.length - 1];
@@ -310,7 +359,48 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
     }
   };
 
-  const title = modal === 'profile' ? 'View Profile' : modal === 'settings' ? 'Settings' : 'Log out';
+  const sendAdminMessage = async (event) => {
+    event.preventDefault();
+    const message = messageDraft.trim();
+    if (!message || sendingMessage) return;
+    setSendingMessage(true);
+    setMessageError('');
+    setMessageSuccess('');
+    try {
+      const response = await post('/api/messages', { message });
+      setMessageDraft('');
+      setMessageSuccess(response.message || 'Your message was sent to the admin.');
+      setMessageTab('history');
+    } catch (sendError) {
+      setMessageError(sendError.message || 'Could not send your message.');
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const confirmDismiss = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    const isAdmin = user.role === 'admin';
+    try {
+      if (isAdmin) {
+        await post('/api/admin/messages', { action: 'delete', item_type: deleteTarget.type, id: deleteTarget.item.id });
+      } else {
+        await post('/api/messages', { action: 'dismiss', item_type: deleteTarget.type, id: deleteTarget.item.id });
+      }
+      if (deleteTarget.type === 'update') setUpdates((current) => current.filter((item) => item.id !== deleteTarget.item.id));
+      else setMessages((current) => current.filter((item) => item.id !== deleteTarget.item.id));
+      setDeleteTarget(null);
+      auth.notify(isAdmin ? 'Item deleted.' : 'Item hidden from your inbox.');
+      await auth.refreshUnread();
+    } catch (deleteError) {
+      setMessageError(deleteError.message || 'Could not remove this item.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const title = modal === 'profile' ? 'View Profile' : modal === 'messages' ? 'Your Inbox' : modal === 'settings' ? 'Settings' : 'Log out';
   const closeOnBackdrop = (event) => {
     if (event.target === event.currentTarget) onClose();
   };
@@ -319,7 +409,7 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
     <div className="cn-account-modal-backdrop" onMouseDown={closeOnBackdrop}>
       <section
         ref={dialogRef}
-        className={`cn-account-modal${modal === 'settings' ? ' is-settings' : ''}`}
+        className={`cn-account-modal${modal === 'settings' ? ' is-settings' : ''}${modal === 'messages' ? ' is-messages' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cn-account-modal-title"
@@ -341,6 +431,83 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
                 {user.status === 'suspended' ? 'Suspended' : 'Active'}
               </span>
             </div>
+          </div>
+        )}
+
+        {modal === 'messages' && (
+          <div className="cn-account-messages">
+            <div className="cn-account-messages__tabs" role="tablist" aria-label="Inbox sections">
+              <button id={`${messageTabsId}-updates-tab`} type="button" role="tab" aria-selected={messageTab === 'updates'} aria-controls={`${messageTabsId}-panel`}
+                className={messageTab === 'updates' ? 'is-active' : ''} onClick={() => { setMessageError(''); setMessageSuccess(''); setMessageTab('updates'); }}>Latest Movie Updates</button>
+              <button id={`${messageTabsId}-compose-tab`} type="button" role="tab" aria-selected={messageTab === 'compose'} aria-controls={`${messageTabsId}-panel`}
+                className={messageTab === 'compose' ? 'is-active' : ''} onClick={() => { setMessageError(''); setMessageSuccess(''); setMessageTab('compose'); }}>Message Admin</button>
+              <button id={`${messageTabsId}-history-tab`} type="button" role="tab" aria-selected={messageTab === 'history'} aria-controls={`${messageTabsId}-panel`}
+                className={messageTab === 'history' ? 'is-active' : ''} onClick={() => { setMessageError(''); setMessageSuccess(''); setMessageTab('history'); }}>
+                <span>Messages</span>{auth.unreadMessages > 0 && <span className="cn-account-unread-badge" aria-label={`${auth.unreadMessages} unread messages`}>{auth.unreadMessages > 99 ? '99+' : auth.unreadMessages}</span>}
+              </button>
+            </div>
+            <section id={`${messageTabsId}-panel`} className="cn-account-messages__panel" role="tabpanel"
+              aria-labelledby={`${messageTabsId}-${messageTab === 'compose' ? 'compose' : messageTab === 'history' ? 'history' : 'updates'}-tab`}>
+              {messageError && <div className="cn-account-modal__message is-error" role="alert">{messageError}</div>}
+              {messageSuccess && <div className="cn-account-modal__message is-success" role="status">{messageSuccess}</div>}
+              {messageTab === 'updates' && (
+                <div className="cn-account-messages__content" aria-live="polite">
+                  <p className="cn-account-modal__description">The latest news and movie updates from CineNova.</p>
+                  {updatesError && <div className="cn-account-modal__message is-error" role="alert">{updatesError}</div>}
+                  {updatesLoading ? <p className="cn-account-messages__empty" role="status">Loading updates…</p>
+                    : updates.length ? (
+                      <div className="cn-account-messages__list">
+                        {updates.map((item) => (
+                          <article className="cn-account-messages__item" key={item.id}>
+                            <button type="button" className="cn-account-message-delete" aria-label={`${user.role === 'admin' ? 'Delete' : 'Dismiss'} movie update`} onClick={() => setDeleteTarget({ type: 'update', item })}>
+                              <Icon name="trash" className="w-4 h-4" />
+                            </button>
+                            <time>{new Date(item.created_at).toLocaleString()}</time>
+                            {item.movie_title && <h3>{item.movie_title}</h3>}
+                            <p>{item.message}</p>
+                          </article>
+                        ))}
+                      </div>
+                    ) : !updatesError ? <p className="cn-account-messages__empty">No movie updates yet. Check back soon.</p> : null}
+                </div>
+              )}
+              {messageTab === 'compose' && (
+                <form className="cn-account-message-form" onSubmit={sendAdminMessage}>
+                  <p className="cn-account-modal__description">Send a private message directly to the CineNova admin.</p>
+                  <label htmlFor={`${messageTabsId}-message`} className="cn-account-message-form__label">Your message</label>
+                  <textarea id={`${messageTabsId}-message`} value={messageDraft} maxLength={1000} rows={5} required
+                    placeholder="Write your message…" onChange={(event) => setMessageDraft(event.target.value)} />
+                  <div className="cn-account-message-form__footer">
+                    <span>{messageDraft.length}/1000</span>
+                    <button type="submit" className="cn-account-modal__primary" disabled={sendingMessage || !messageDraft.trim()}>
+                      {sendingMessage ? 'Sending…' : 'Send message'}
+                    </button>
+                  </div>
+                </form>
+              )}
+              {messageTab === 'history' && (
+                <div className="cn-account-messages__content" aria-live="polite">
+                  <p className="cn-account-modal__description">Your conversation with the CineNova admin.</p>
+                  {messagesLoading ? <p className="cn-account-messages__empty" role="status">Loading conversation…</p>
+                    : messages.length ? (
+                      <div className="cn-account-messages__list">
+                        {messages.map((item) => (
+                          <article className={`cn-account-messages__item${item.sender === 'user' ? ' is-reply' : ''}`} key={item.id}>
+                            <button type="button" className="cn-account-message-delete" aria-label={`${user.role === 'admin' ? 'Delete' : 'Dismiss'} message`} onClick={() => setDeleteTarget({ type: 'message', item })}>
+                              <Icon name="trash" className="w-4 h-4" />
+                            </button>
+                            <div className="cn-account-messages__meta">
+                              <strong>{item.sender === 'admin' ? 'CineNova Admin' : 'You'}</strong>
+                              <time>{new Date(item.timestamp).toLocaleString()}</time>
+                            </div>
+                            <p>{item.message}</p>
+                          </article>
+                        ))}
+                      </div>
+                    ) : <p className="cn-account-messages__empty">No messages in your conversation yet.</p>}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
@@ -484,6 +651,19 @@ export default function AccountModals({ modal, onClose, returnFocusRef }) {
                 {loggingOut ? 'Logging out…' : 'Logout'}
               </button>
             </div>
+          </div>
+        )}
+        {deleteTarget && (
+          <div className="cn-account-confirm-backdrop" role="presentation">
+            <section className="cn-account-confirm" role="alertdialog" aria-modal="true" aria-labelledby={`${messageTabsId}-confirm-title`}>
+              <span className="cn-account-confirm__icon"><Icon name="trash" className="w-5 h-5" /></span>
+              <h3 id={`${messageTabsId}-confirm-title`}>{user.role === 'admin' ? 'Delete this item?' : 'Hide this item?'}</h3>
+              <p>{user.role === 'admin' ? 'This permanently removes the item for everyone.' : 'This only removes the item from your own inbox.'}</p>
+              <div className="cn-account-confirm__actions">
+                <button type="button" className="cn-account-modal__secondary" disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button>
+                <button type="button" className="cn-account-modal__primary is-danger" disabled={deleting} onClick={confirmDismiss}>{deleting ? 'Removing…' : user.role === 'admin' ? 'Delete' : 'Hide'}</button>
+              </div>
+            </section>
           </div>
         )}
       </section>

@@ -747,6 +747,21 @@ export default function Watch() {
     }
   };
   const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const renderComment = (comment, depth = 0) => (
+    <div key={comment.client_id} className={`comment-item flex gap-3 py-4 border-b border-white/5 last:border-b-0${comment.sender === 'admin' ? ' is-admin-reply' : ''}`}
+      style={depth ? { marginLeft: `${Math.min(depth, 3) * 1.25}rem` } : undefined}>
+      <div className="comment-avatar h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold text-black flex-shrink-0">{initials(comment.name)}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-sm font-semibold text-white">{comment.sender === 'admin' ? 'CineNova Admin' : comment.name}</span>
+          {comment.sender === 'admin' && <span className="text-[10px] text-orange-300">ADMIN REPLY</span>}
+          <span className="text-[11px] text-gray-500">{formatCommentDate(comment.date)}</span>
+        </div>
+        <p className="text-sm text-gray-300 mt-1 leading-relaxed break-words">{comment.text}</p>
+        {(comment.replies || []).map((reply) => renderComment(reply, depth + 1))}
+      </div>
+    </div>
+  );
 
   // ---- Top search ----
   const [q, setQ] = useState('');
@@ -1088,15 +1103,7 @@ export default function Watch() {
                       </form>
                       {!comments.length && <p id="comment-empty" className="text-sm text-gray-500 py-4 text-center">Be the first to comment.</p>}
                       <div id="comment-list">
-                        {comments.map((c, i) => (
-                          <div key={c.client_id || i} className="comment-item flex gap-3 py-4 border-b border-white/5 last:border-b-0">
-                            <div className="comment-avatar h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold text-black flex-shrink-0">{initials(c.name)}</div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap"><span className="text-sm font-semibold text-white">{c.name}</span><span className="text-[11px] text-gray-500">{formatCommentDate(c.date)}</span></div>
-                              <p className="text-sm text-gray-300 mt-1 leading-relaxed break-words">{c.text}</p>
-                            </div>
-                          </div>
-                        ))}
+                        {comments.map((comment) => renderComment(comment))}
                       </div>
                     </div>
                     <div className={panel('owner') + ' text-center'} role="tabpanel">

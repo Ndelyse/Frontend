@@ -682,8 +682,8 @@ body #main-content .season-button.is-active {
 .auth-submit-btn { border-radius: .9rem; box-shadow: 0 12px 30px -10px var(--cn-glow); transition: transform .3s var(--cn-ease), filter .3s; }
 .auth-submit-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 
-/* ---------- Footer newsletter / updates ---------- */
-.cn-footer-newsletter, .cn-footer-updates-wrap {
+/* ---------- Footer newsletter ---------- */
+.cn-footer-newsletter {
     background: var(--cn-glass) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     border: 1px solid var(--cn-glass-border) !important; border-radius: var(--cn-radius); box-shadow: var(--cn-shadow);
 }
@@ -898,8 +898,7 @@ body.home-glass .hero-content-panel {
 @keyframes cnModalFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cnModalRise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 body.home-glass #footer-root { padding-bottom: 4.5rem; }
-body.home-glass #footer-root .cn-footer-newsletter,
-body.home-glass #footer-root .cn-footer-updates-wrap { width: 100%; max-width: 100%; }
+body.home-glass #footer-root .cn-footer-newsletter { width: 100%; max-width: 100%; }
 @media (min-width: 1024px) {
     body.home-glass #footer-root { padding-bottom: 0; }
 }
@@ -966,16 +965,14 @@ body.cinematic-page main > section[class*="bg-black/"] {
 .admin-modal,
 .auth-card-outer,
 .auth-form-card,
-.cn-footer-newsletter,
-.cn-footer-updates-wrap {
+.cn-footer-newsletter {
     background: linear-gradient(145deg, rgba(27, 27, 30, .88), rgba(13, 13, 15, .84)) !important;
     border-color: rgba(255, 255, 255, .09) !important;
     box-shadow: 0 18px 48px -30px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .045);
     -webkit-backdrop-filter: blur(14px) saturate(112%);
     backdrop-filter: blur(14px) saturate(112%);
 }
-.cn-footer-newsletter,
-.cn-footer-updates-wrap {
+.cn-footer-newsletter {
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -1363,6 +1360,7 @@ body #main-content :is(#hero-watch-btn, #hero-watch-later-btn, #loadMoreBtn).her
     background: rgba(255, 255, 255, .08);
 }
 .cn-account-menu__link.is-logout:hover { background: rgba(239, 68, 68, .14); }
+.cn-account-menu__messages { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .cn-account-modal-backdrop {
     position: fixed;
     z-index: 1000;
@@ -1433,6 +1431,140 @@ body #main-content :is(#hero-watch-btn, #hero-watch-later-btn, #loadMoreBtn).her
     font-size: .88rem;
     line-height: 1.55;
 }
+.cn-account-messages { display: grid; gap: .8rem; }
+.cn-account-messages__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .35rem;
+    padding: .3rem;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: .9rem;
+    background: rgba(0, 0, 0, .2);
+}
+.cn-account-messages__tabs button {
+    min-width: 0;
+    min-height: 2.8rem;
+    padding: .45rem .35rem;
+    border: 1px solid transparent;
+    border-radius: .65rem;
+    color: rgba(255, 255, 255, .62);
+    background: transparent;
+    font-size: .68rem;
+    font-weight: 650;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.cn-account-messages__tabs button:hover,
+.cn-account-messages__tabs button:focus-visible { color: #fff; background: rgba(255, 255, 255, .07); }
+.cn-account-messages__tabs button.is-active {
+    border-color: rgba(255, 106, 26, .3);
+    color: #fff;
+    background: rgba(255, 106, 26, .13);
+}
+.cn-account-messages__panel,
+.cn-account-messages__content { display: grid; min-width: 0; gap: .75rem; }
+.cn-account-messages__list { display: grid; max-height: min(52vh, 26rem); gap: .65rem; overflow-y: auto; padding-right: .15rem; }
+.cn-account-messages__item {
+    position: relative;
+    padding-right: 2.8rem;
+    padding: .85rem .95rem;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: .85rem;
+    background: rgba(255, 255, 255, .045);
+}
+.cn-account-messages__item time { color: rgba(255, 255, 255, .52); font-size: .68rem; }
+.cn-account-messages__item h3 { margin: .35rem 0 0; color: #ff965c; font-size: .9rem; font-weight: 700; }
+.cn-account-messages__item p { margin: .4rem 0 0; color: rgba(255, 255, 255, .88); font-size: .86rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-account-messages__item.is-reply { border-color: rgba(255, 106, 26, .24); background: rgba(255, 106, 26, .07); }
+.cn-account-messages__meta { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.cn-account-messages__meta strong { color: #fff; font-size: .76rem; }
+.cn-account-messages__empty { padding: 1.2rem; border: 1px dashed rgba(255, 255, 255, .14); border-radius: .85rem; color: rgba(255, 255, 255, .62); text-align: center; font-size: .85rem; }
+.cn-account-modal.is-messages {
+    display: flex;
+    height: min(86dvh, 44rem);
+    flex-direction: column;
+    overflow: hidden;
+}
+.cn-account-modal.is-messages .cn-account-messages { min-height: 0; flex: 1; overflow: hidden; }
+.cn-account-modal.is-messages .cn-account-messages__panel,
+.cn-account-modal.is-messages .cn-account-messages__content { min-height: 0; }
+.cn-account-modal.is-messages .cn-account-messages__list { height: min(46dvh, 23rem); min-height: 0; max-height: none; flex: 1; }
+.cn-account-messages__tabs button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+.cn-account-message-delete {
+    position: absolute;
+    top: .55rem;
+    right: .55rem;
+    display: grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: .55rem;
+    color: rgba(255,255,255,.58);
+    background: rgba(0,0,0,.18);
+    cursor: pointer;
+}
+.cn-account-message-delete:hover { border-color: rgba(248,113,113,.4); color: #fca5a5; background: rgba(248,113,113,.1); }
+.cn-account-unread-badge {
+    display: inline-grid;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    place-items: center;
+    padding: 0 .28rem;
+    border-radius: 999px;
+    color: #fff;
+    background: #e84c16;
+    font-size: .62rem;
+    font-weight: 800;
+    line-height: 1;
+}
+.cn-account-confirm-backdrop {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    border-radius: inherit;
+    background: rgba(0,0,0,.64);
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+}
+.cn-account-confirm {
+    width: min(100%, 22rem);
+    padding: 1.25rem;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 1rem;
+    background: rgba(24,25,30,.88);
+    box-shadow: 0 20px 55px rgba(0,0,0,.5);
+}
+.cn-account-confirm__icon { display: inline-grid; width: 2.5rem; height: 2.5rem; place-items: center; border: 1px solid rgba(248,113,113,.25); border-radius: .8rem; color: #fca5a5; background: rgba(248,113,113,.1); }
+.cn-account-confirm h3 { margin-top: .8rem; color: #fff; font-size: 1rem; font-weight: 750; }
+.cn-account-confirm p { margin-top: .35rem; color: rgba(255,255,255,.65); font-size: .8rem; line-height: 1.5; }
+.cn-account-confirm__actions { display: flex; justify-content: flex-end; gap: .55rem; margin-top: 1.1rem; }
+.cn-account-confirm__actions button { min-height: 2.35rem; padding: .5rem .85rem; font-size: .75rem; }
+.cn-account-message-form { display: grid; gap: .65rem; }
+.cn-account-message-form__label { color: rgba(255, 255, 255, .78); font-size: .76rem; font-weight: 650; }
+.cn-account-message-form textarea {
+    width: 100%;
+    min-height: 7rem;
+    resize: vertical;
+    padding: .8rem .85rem;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: .75rem;
+    outline: 0;
+    color: #fff;
+    background: rgba(255, 255, 255, .055);
+    font-size: .86rem;
+    line-height: 1.5;
+}
+.cn-account-message-form textarea:focus { border-color: rgba(255, 130, 62, .82); box-shadow: 0 0 0 3px rgba(255, 106, 26, .15); }
+.cn-account-message-form textarea::placeholder { color: rgba(255, 255, 255, .4); }
+.cn-account-message-form__footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.cn-account-message-form__footer > span { color: rgba(255, 255, 255, .48); font-size: .68rem; }
+.cn-account-message-form__footer .cn-account-modal__primary { min-height: 2.55rem; margin: 0; padding: .6rem 1rem; }
+.cn-account-message-form__footer .cn-account-modal__primary:disabled { opacity: .55; cursor: not-allowed; }
 .cn-account-profile {
     display: flex;
     align-items: center;
@@ -2030,7 +2162,7 @@ body :is(.glass-panel, .glass-sidebar, .cn-top-nav, .movie-card, .rec-card, .tre
     .admin-login-card, .admin-modal, .admin-input, .admin-select, .admin-flash--success,
     .admin-flash--error, .admin-badge--active, .admin-badge--inactive, .admin-badge--suspended,
     .admin-badge--tv, .admin-btn-danger, .admin-modal-icon, .admin-icon-btn--danger,
-    .cast-avatar-fallback, #search-overlay > div, .cn-footer-newsletter, .cn-footer-updates-wrap,
+    .cast-avatar-fallback, #search-overlay > div, .cn-footer-newsletter,
     .faq-item, .home-perk-card, .home-toast, .home-catalog-message) {
     background: #000000 !important;
     border-color: rgba(255, 92, 22, .2) !important;
@@ -2674,7 +2806,7 @@ body :is(
     .admin-badge--inactive, .admin-badge--suspended, .admin-badge--tv,
     .admin-btn-danger, .admin-modal-icon, .admin-icon-btn--danger,
     .cast-avatar-fallback, #search-overlay > div, .cn-footer-newsletter,
-    .cn-footer-updates-wrap, .faq-item, .home-perk-card, .home-toast,
+    .faq-item, .home-perk-card, .home-toast,
     .home-catalog-message, .home-title-poster, .home-episode-chip,
     .home-tv-filters button, .home-device, .home-device-base
 ) {
@@ -2764,10 +2896,6 @@ body #main-content .home-title-save,
 body #main-content .home-device-screen {
     background-color: #000000 !important;
     background-image: none !important;
-}
-
-body #footer-root .cn-footer-live-dot {
-    background-color: #ff5c16 !important;
 }
 
 body.cinematic-page #footer-root > footer {

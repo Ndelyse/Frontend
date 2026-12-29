@@ -785,59 +785,7 @@ html.auth-html, body.auth-page {
     .developer-name-row h3 { font-size: 1.75rem; }
 }
 
-/* Footer movie-update feed + admin publisher */
-.cn-footer-updates-wrap {
-  border: 1px solid rgba(255,255,255,.08);
-  background: rgba(255,255,255,.025);
-  border-radius: 14px;
-  padding: 12px;
-  width: 110%;
-  max-width: none;
-  box-sizing: border-box;
-  margin-bottom: 10px;
-}
-.cn-footer-updates-heading {
-  color: rgba(255,255,255,.82);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-.cn-footer-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #f97316;
-  box-shadow: 0 0 0 4px rgba(249,115,22,.10);
-  flex: 0 0 auto;
-}
-.cn-footer-update-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(255,255,255,.05);
-}
-.cn-footer-update-item:first-child { border-top: 0; }
-.cn-footer-update-icon {
-  color: #fb923c;
-  margin-top: 2px;
-  flex: 0 0 auto;
-}
-.cn-footer-update-message {
-  color: rgba(255,255,255,.78);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.cn-footer-update-title {
-  color: #fb923c;
-  font-size: 10px;
-  margin-top: 2px;
-}
-.cn-footer-update-date {
-  color: rgba(156,163,175,.65);
-  font-size: 9px;
-  margin-top: 2px;
-}
+/* Footer admin publisher */
 .cn-footer-admin-composer {
   border: 1px solid rgba(249,115,22,.20);
   background: linear-gradient(180deg, rgba(249,115,22,.08), rgba(255,255,255,.025));
@@ -974,7 +922,6 @@ html.auth-html, body.auth-page {
 }
 @media (max-width: 640px) {
   .cn-footer-newsletter,
-  .cn-footer-updates-wrap { width: 100%; }
   .cn-footer-newsletter-form { flex-direction: column; }
   #cn-newsletter-button { width: 100%; }
 }

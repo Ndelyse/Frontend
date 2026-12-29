@@ -77,6 +77,9 @@ export default function AccountMenu({ className = '', guestLinks = false }) {
         {user ? (
           <>
             <button type="button" className={MENU_LINK} role="menuitem" tabIndex={open ? 0 : -1} onClick={() => { setOpen(false); setActiveModal('profile'); }}>View Profile</button>
+            <button type="button" className={`${MENU_LINK} cn-account-menu__messages`} role="menuitem" tabIndex={open ? 0 : -1} onClick={() => { setOpen(false); setActiveModal('messages'); }}>
+              <span>Messages</span>{auth.unreadMessages > 0 && <span className="cn-account-unread-badge" aria-label={`${auth.unreadMessages} unread messages`}>{auth.unreadMessages > 99 ? '99+' : auth.unreadMessages}</span>}
+            </button>
             <button type="button" className={MENU_LINK} role="menuitem" tabIndex={open ? 0 : -1} onClick={() => { setOpen(false); setActiveModal('settings'); }}>Settings</button>
             <button type="button" className={`${MENU_LINK} is-logout`} role="menuitem" tabIndex={open ? 0 : -1} onClick={() => { setOpen(false); setActiveModal('logout'); }}>Logout</button>
           </>
